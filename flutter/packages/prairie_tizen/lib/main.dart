@@ -6,8 +6,12 @@ import 'package:prairie_core/prairie_core.dart';
 import 'platform/tv_device_name_tizen.dart';
 import 'platform/videohole_video_backend.dart';
 import 'platform/youtube_launcher_tizen.dart';
+import 'webapis_probe.dart';
 
-Future<void> main() async {
+// Probe branch only: boots the webapis probe instead of the app.
+Future<void> main() => runWebapisProbe();
+
+Future<void> prairieMain() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   TvPlaybackCapabilities caps = TvPlaybackCapabilities.defaults;
