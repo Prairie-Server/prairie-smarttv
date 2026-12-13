@@ -28,6 +28,30 @@ void main() {
     expect(deliveries['hls']['enabled'], isFalse);
   });
 
+  test('declares H.264 as 8-bit only, so the server transcodes Hi10P', () {
+    final body = buildPlaybackStartRequest(
+      const BuildPlaybackStartInput(fileId: 42, profileId: 'profile-1', playbackAttemptId: 'attempt-12345678'),
+    );
+    final decode = body['client_capabilities']['video_decode'] as List;
+    final h264 = decode.cast<Map<String, dynamic>>().singleWhere((e) => e['codec'] == 'h264');
+    expect(h264['bit_depths'], [8]);
+    expect(h264['hardware'], isTrue);
+    // HEVC Main 10 is decoded in hardware, so it is left on the flat claim.
+    expect(decode.cast<Map<String, dynamic>>().any((e) => e['codec'] == 'hevc'), isFalse);
+  });
+
+  test('omits video_decode when H.264 is not advertised', () {
+    final body = buildPlaybackStartRequest(
+      const BuildPlaybackStartInput(
+        fileId: 42,
+        profileId: 'profile-1',
+        playbackAttemptId: 'attempt-12345678',
+        codecsVideo: ['hevc'],
+      ),
+    );
+    expect((body['client_capabilities'] as Map).containsKey('video_decode'), isFalse);
+  });
+
   test('an explicit zero start position is sent, so Start Over does not resume', () {
     Map<String, dynamic> body(double? start) => buildPlaybackStartRequest(
       BuildPlaybackStartInput(fileId: 42, profileId: 'profile-1', startPosition: start, playbackAttemptId: 'attempt-12345678'),
