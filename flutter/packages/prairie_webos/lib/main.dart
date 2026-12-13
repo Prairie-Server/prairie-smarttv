@@ -22,11 +22,28 @@ Future<void> main() async {
       screenHeight: info.screenHeight ?? 0,
       hdr10: info.hdr10,
       uhd: info.uhd,
+      dolbyAtmos: info.dolbyAtmos,
       nativePlayerAvailable: true,
     );
+    // dolbyVision/oled are logged only: not advertised until checked on a panel.
     debugPrint(
-      'prairie.tv_capabilities: versionMajor=$major versionMinor=$minor parsed=$version '
-      'codecsVideo=${caps.codecsVideo} maxAudioChannels=${caps.maxAudioChannels}',
+      describeTvCapabilityProbe(
+        platform: 'webos',
+        signals: {
+          'modelName': info.modelName,
+          'version': info.version,
+          'sdkVersion': info.sdkVersion,
+          'parsedVersion': version,
+          'screen': '${info.screenWidth}x${info.screenHeight}',
+          'uhd': info.uhd,
+          'oled': info.oled,
+          'hdr10': info.hdr10,
+          'dolbyVision': info.dolbyVision,
+          'dolbyAtmos': info.dolbyAtmos,
+          'ddrSize': info.ddrSize,
+        },
+        caps: caps,
+      ),
     );
   } catch (err, stack) {
     // Probe failed (emulator / missing plugin) — keep defaults without AV1.

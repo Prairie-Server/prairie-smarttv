@@ -155,7 +155,7 @@ jobs:
       - name: Install webOS NDK
         run: |
           set -euo pipefail
-          curl -fsSL -o ndk-installer.sh "${WEBOS_NDK_INSTALLER_URL}"
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o ndk-installer.sh "${WEBOS_NDK_INSTALLER_URL}"
           chmod +x ndk-installer.sh
           sudo ./ndk-installer.sh -y
           rm ndk-installer.sh

@@ -21,9 +21,21 @@ Future<void> main() async {
       screenHeight: info.screenHeight,
       avplayAvailable: true,
     );
+    // tizenId is a device identifier: never log it.
     debugPrint(
-      'prairie.tv_capabilities: platformVersion=$rawVersion parsed=$version '
-      'codecsVideo=${caps.codecsVideo} maxAudioChannels=${caps.maxAudioChannels}',
+      describeTvCapabilityProbe(
+        platform: 'tizen',
+        signals: {
+          'modelName': info.modelName,
+          'platformVersion': rawVersion,
+          'parsedVersion': version,
+          'buildRelease': info.buildRelease,
+          'cpuArch': info.cpuArch,
+          'physicalRamSize': info.physicalRamSize,
+          'screen': '${info.screenWidth}x${info.screenHeight}',
+        },
+        caps: caps,
+      ),
     );
   } catch (err, stack) {
     // Probe failed (emulator / missing plugin) — keep defaults without AV1.

@@ -1,4 +1,6 @@
-## 0.6.0+prairie.1 (path fork, not published)
+## 0.6.3+prairie.1 (path fork, not published)
+
+* Rebased onto upstream 0.6.3 (flutter-tizen/plugins c369404).
 
 * `seekTo` failures include the native reason and player state in the
   `PlatformException` message (new `ffi_get_last_seek_error`), instead of a
@@ -9,6 +11,19 @@
   only the length of the binary DRM challenge.
 * Fix `int64_t` window-geometry log format specifiers.
 * Guard the live-duration parse against malformed player responses.
+
+## 0.6.3
+
+* Use the public `player_set_display` API with `PLAYER_DISPLAY_TYPE_OVERLAY2` on Tizen 11.0 and later.
+
+## 0.6.2
+
+* Use the Tizen Core display API on Tizen 11.0 and later.
+
+## 0.6.1
+
+* Fix a "used after being disposed" error when a seek, position, or duration update completes after the controller is disposed.
+* Fix multi-line WebVTT cues without an identifier being dropped.
 
 ## 0.6.0
 
@@ -21,6 +36,8 @@
 
 * Replace ecore-wl2 code with tizen window manager plugin.
 * Resolve `strict_top_level_inference` lint.
+* Omit obvious local variable types.
+* Reformat with a line length of 100.
 
 ## 0.5.10
 

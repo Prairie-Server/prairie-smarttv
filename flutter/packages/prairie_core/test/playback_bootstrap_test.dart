@@ -137,6 +137,54 @@ void main() {
       );
       expect(caps.maxResolution, '2160p');
     });
+
+    test('dolbyAtmos flag advertises AC3 and EAC3', () {
+      final caps = buildWebosCapabilities(
+        webosVersion: 7.0,
+        screenWidth: 1920,
+        screenHeight: 1080,
+        dolbyAtmos: true,
+      );
+      expect(caps.codecsAudio, ['aac', 'ac3', 'eac3']);
+    });
+
+    test('no dolbyAtmos flag keeps the AAC-only default', () {
+      for (final atmos in [false, null]) {
+        final caps = buildWebosCapabilities(
+          webosVersion: 7.0,
+          screenWidth: 1920,
+          screenHeight: 1080,
+          dolbyAtmos: atmos,
+        );
+        expect(caps.codecsAudio, ['aac'], reason: 'dolbyAtmos=$atmos');
+      }
+    });
+  });
+
+  group('describeTvCapabilityProbe', () {
+    test('sorts signals, drops nulls and lists the derived capabilities', () {
+      final line = describeTvCapabilityProbe(
+        platform: 'webos',
+        signals: {'uhd': true, 'dolbyAtmos': false, 'modelName': null, 'hdr10': true},
+        caps: TvPlaybackCapabilities.defaults,
+      );
+      expect(
+        line,
+        'prairie.tv_capabilities: platform=webos dolbyAtmos=false hdr10=true uhd=true'
+        ' -> codecsVideo=[h264, hevc] codecsAudio=[aac]'
+        ' containers=[mp4, mpegts, hls, mkv] maxResolution=2160p'
+        ' hdr=true maxAudioChannels=6 supportsHlsTranscode=true',
+      );
+    });
+
+    test('handles an empty signal map', () {
+      final line = describeTvCapabilityProbe(
+        platform: 'tizen',
+        signals: const {},
+        caps: TvPlaybackCapabilities.defaults,
+      );
+      expect(line, startsWith('prairie.tv_capabilities: platform=tizen -> codecsVideo='));
+    });
   });
 
   group('applyAv1AdvertiseOverrides', () {
