@@ -7,6 +7,7 @@
 // Never reads or prints device identifiers (DUID, tizenId).
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:device_info_plus_tizen/device_info_plus_tizen.dart';
 import 'package:flutter/widgets.dart';
@@ -57,6 +58,27 @@ class _ProbeAppState extends State<_ProbeApp> {
     Future<void>.delayed(const Duration(seconds: 15), () {
       if (!_gotWebResult) _add('web.timeout', 'no message from the WebView in 15 s');
     });
+    // Retail TVs block dlog, so the lines also go to a collector on the dev PC.
+    Future<void>.delayed(const Duration(seconds: 25), () => _report('t25'));
+    Future<void>.delayed(const Duration(seconds: 60), () => _report('t60'));
+  }
+
+  static const String _collector = 'http://192.168.4.29:8199/probe';
+
+  Future<void> _report(String tag) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final req = await client.postUrl(Uri.parse('$_collector?tag=$tag'));
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode(_lines));
+      final res = await req.close();
+      await res.drain<void>();
+      _add('report.$tag', 'HTTP ${res.statusCode}');
+    } catch (err) {
+      _add('report.$tag', 'ERR $err');
+    } finally {
+      client.close(force: true);
+    }
   }
 
   Future<void> _native() async {
