@@ -292,6 +292,8 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
           width: width,
           height: height,
           bitrate: bitrate,
+          codec: _nonEmptyString(trackMap['codec']),
+          fps: trackMap['fps'] as int?,
         ),
       );
     }
@@ -316,6 +318,8 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
           language: language,
           channel: channel,
           bitrate: bitrate,
+          codec: _nonEmptyString(trackMap['codec']),
+          sampleRate: trackMap['sampleRate'] as int?,
         ),
       );
     }
@@ -332,7 +336,20 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
       final trackId = trackMap!['trackId']! as int;
       final language = trackMap['language']! as String;
 
-      textTracks.add(TextTrack(trackId: trackId, language: language));
+      final subtitleType = trackMap['subtitleType'] as int?;
+
+      textTracks.add(
+        TextTrack(
+          trackId: trackId,
+          language: language,
+          codec: _nonEmptyString(trackMap['codec']),
+          subtitleType: switch (subtitleType) {
+            0 => TextTrackSubtitleType.text,
+            1 => TextTrackSubtitleType.picture,
+            _ => null,
+          },
+        ),
+      );
     }
 
     return textTracks;
@@ -654,4 +671,11 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     VideoFormat.dash: 'dash',
     VideoFormat.other: 'other',
   };
+}
+
+String? _nonEmptyString(Object? value) {
+  if (value is String && value.isNotEmpty) {
+    return value;
+  }
+  return null;
 }

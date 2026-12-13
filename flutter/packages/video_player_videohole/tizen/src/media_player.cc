@@ -60,6 +60,17 @@ static player_stream_type_e ConvertTrackType(std::string track_type) {
   return PLAYER_STREAM_TYPE_DEFAULT;
 }
 
+static std::string SanitizedFourCC(const char *four_cc, size_t max_len) {
+  std::string out;
+  for (size_t i = 0; i < max_len && four_cc[i] != '\0'; i++) {
+    const char c = four_cc[i];
+    if (c >= 0x20 && c < 0x7f) {
+      out.push_back(c);
+    }
+  }
+  return out;
+}
+
 static bool IsTizenCorePlatform() {
   static const bool is_tizen_core = [] {
     int major = 0;
@@ -629,6 +640,22 @@ flutter::EncodableList MediaPlayer::GetTrackInfo(std::string track_type) {
       trackSelection.insert_or_assign(
           flutter::EncodableValue("bitrate"),
           flutter::EncodableValue(video_track_info->bit_rate));
+      trackSelection.insert_or_assign(
+          flutter::EncodableValue("codec"),
+          flutter::EncodableValue(SanitizedFourCC(
+              video_track_info->fourCC, sizeof(video_track_info->fourCC))));
+      // Stream info describes the stream being decoded, not this track, so
+      // it is only meaningful with a single video track (the usual case).
+      if (track_count == 1) {
+        int fps = 0;
+        int stream_bit_rate = 0;
+        if (player_get_video_stream_info(player_, &fps, &stream_bit_rate) ==
+                PLAYER_ERROR_NONE &&
+            fps > 0) {
+          trackSelection.insert_or_assign(flutter::EncodableValue("fps"),
+                                          flutter::EncodableValue(fps));
+        }
+      }
 
       trackSelections.push_back(flutter::EncodableValue(trackSelection));
     }
@@ -663,6 +690,13 @@ flutter::EncodableList MediaPlayer::GetTrackInfo(std::string track_type) {
       trackSelection.insert_or_assign(
           flutter::EncodableValue("bitrate"),
           flutter::EncodableValue(audio_track_info->bit_rate));
+      trackSelection.insert_or_assign(
+          flutter::EncodableValue("sampleRate"),
+          flutter::EncodableValue(audio_track_info->sample_rate));
+      trackSelection.insert_or_assign(
+          flutter::EncodableValue("codec"),
+          flutter::EncodableValue(SanitizedFourCC(
+              audio_track_info->fourCC, sizeof(audio_track_info->fourCC))));
 
       trackSelections.push_back(flutter::EncodableValue(trackSelection));
     }
@@ -688,6 +722,13 @@ flutter::EncodableList MediaPlayer::GetTrackInfo(std::string track_type) {
       trackSelection.insert_or_assign(
           flutter::EncodableValue("language"),
           flutter::EncodableValue(std::string(sub_track_info->language)));
+      trackSelection.insert_or_assign(
+          flutter::EncodableValue("codec"),
+          flutter::EncodableValue(SanitizedFourCC(
+              sub_track_info->fourCC, sizeof(sub_track_info->fourCC))));
+      trackSelection.insert_or_assign(
+          flutter::EncodableValue("subtitleType"),
+          flutter::EncodableValue(sub_track_info->subtitle_type));
 
       trackSelections.push_back(flutter::EncodableValue(trackSelection));
     }

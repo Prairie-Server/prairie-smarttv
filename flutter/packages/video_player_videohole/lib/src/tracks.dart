@@ -53,6 +53,8 @@ class VideoTrack extends Track {
     required this.width,
     required this.height,
     required this.bitrate,
+    this.codec,
+    this.fps,
   });
 
   /// The width of video track.
@@ -63,6 +65,12 @@ class VideoTrack extends Track {
 
   /// The bitrate of video track.
   final int bitrate;
+
+  /// The FourCC of the video codec (for example `hvc1`), when known.
+  final String? codec;
+
+  /// The frame rate of the video stream, when known.
+  final int? fps;
 }
 
 /// A representation of a audio track.
@@ -78,6 +86,8 @@ class AudioTrack extends Track {
     required this.language,
     required this.channel,
     required this.bitrate,
+    this.codec,
+    this.sampleRate,
   });
 
   /// The language of audio track.
@@ -88,6 +98,12 @@ class AudioTrack extends Track {
 
   /// The bitrate of audio track.
   final int bitrate;
+
+  /// The FourCC of the audio codec, when known.
+  final String? codec;
+
+  /// The sample rate of the audio track in Hz, when known.
+  final int? sampleRate;
 }
 
 /// A representation of a text track.
@@ -101,8 +117,16 @@ class TextTrack extends Track {
     required super.trackId,
     super.trackType = TrackType.text,
     required this.language,
+    this.codec,
+    this.subtitleType,
   });
 
   /// The language of text track.
   final String language;
+
+  /// The FourCC of the subtitle codec, when known.
+  final String? codec;
+
+  /// Whether the subtitle is text or picture based, when known.
+  final TextTrackSubtitleType? subtitleType;
 }

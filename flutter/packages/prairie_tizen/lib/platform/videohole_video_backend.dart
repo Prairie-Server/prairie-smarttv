@@ -133,12 +133,44 @@ class VideoholeVideoBackend implements VideoBackend, VideoBackendVolume {
     } catch (_) {
       _subtitleTracks = [];
     }
+    unawaited(_reportStreamInfo(controller));
     _positionTimer?.cancel();
     _positionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final position = _controller?.value.position;
       if (position != null) _positionController.add(position);
     });
   }
+
+  /// Logs what the native player says it is decoding (codec, resolution,
+  /// fps, audio layout) once per attach, so the stats overlay and the
+  /// opt-in diagnostics beacon show the actual stream rather than only what
+  /// the server advertised. Best effort: any failure is swallowed.
+  Future<void> _reportStreamInfo(VideoPlayerController controller) async {
+    try {
+      final video = await controller.videoTracks ?? const <VideoTrack>[];
+      final audio = await controller.audioTracks ?? const <AudioTrack>[];
+      final text = await controller.textTracks ?? const <TextTrack>[];
+      if (!identical(controller, _controller)) return;
+      final parts = <String>[
+        for (final t in video.take(2))
+          'v:${t.codec ?? '?'}:${t.width}x${t.height}'
+              '${t.fps != null ? '@${t.fps}' : ''}:${_kbps(t.bitrate)}',
+        for (final t in audio.take(4))
+          'a:${t.codec ?? '?'}:${t.language.isEmpty ? 'und' : t.language}:'
+              '${t.channel}ch${t.sampleRate != null ? ':${t.sampleRate}' : ''}:${_kbps(t.bitrate)}',
+        if (audio.length > 4) 'a:+${audio.length - 4}',
+        if (text.isNotEmpty) 's:${text.length}',
+      ];
+      if (parts.isEmpty) return;
+      final event = 'stream=${parts.join(';')}';
+      debugPrint('prairie.videohole: $event');
+      reportDiagnostic(event);
+    } catch (err) {
+      debugPrint('prairie.videohole: stream info unavailable: $err');
+    }
+  }
+
+  static String _kbps(int bitsPerSecond) => bitsPerSecond > 0 ? '${(bitsPerSecond / 1000).round()}k' : '?';
 
   void _onControllerUpdate() {
     final controller = _controller;
