@@ -172,6 +172,17 @@ Map<String, dynamic> buildPlaybackStartRequest(BuildPlaybackStartInput input) {
       'audio_evidence': 'declared',
       'codecs_video': videoCodecs,
       'codecs_video_hardware': videoCodecs,
+      // Tizen and webOS hardware decoders take 8-bit H.264 only. Without this
+      // entry the server treats a flat `h264` claim as covering High 10
+      // (Hi10P), direct-plays it, and the panel shows a green picture.
+      if (videoCodecs.any((c) => c.toLowerCase() == 'h264'))
+        'video_decode': const [
+          {
+            'codec': 'h264',
+            'bit_depths': [8],
+            'hardware': true,
+          },
+        ],
       'codecs_audio': audioCodecs,
       'containers': containers,
       'max_resolution': maxResolution,
