@@ -61,6 +61,10 @@ if [[ "$TARGET_ARCH" == "x86" ]]; then RELEASE=0; fi
 BUILD_ARGS=(tpk --device-profile "$DEVICE_PROFILE" --target-arch "$TARGET_ARCH")
 if [[ "$RELEASE" -eq 1 ]]; then
   BUILD_ARGS+=(--release)
+else
+  # flutter-tizen defaults to release when no mode flag is given, so ask for debug explicitly.
+  BUILD_ARGS+=(--debug)
+  OBFUSCATE=0
 fi
 if [[ -n "$SECURITY_PROFILE" ]]; then
   BUILD_ARGS+=(--security-profile "$SECURITY_PROFILE")
