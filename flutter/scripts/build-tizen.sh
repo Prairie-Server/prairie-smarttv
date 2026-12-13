@@ -54,7 +54,7 @@ fi
 mkdir -p "$OUT_DIR"
 cd "$APP_DIR"
 
-BUILD_ARGS=(tpk --device-profile "$DEVICE_PROFILE")
+BUILD_ARGS=(tpk --device-profile "$DEVICE_PROFILE" --target-arch "${TIZEN_TARGET_ARCH:-x64}")  # probe branch: x64 for the TV emulator
 if [[ "$RELEASE" -eq 1 ]]; then
   BUILD_ARGS+=(--release)
 fi
