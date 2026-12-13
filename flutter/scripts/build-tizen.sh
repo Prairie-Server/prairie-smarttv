@@ -54,10 +54,10 @@ fi
 mkdir -p "$OUT_DIR"
 cd "$APP_DIR"
 
-# probe branch: x86 for the Tizen 6.5 TV emulator (32-bit). x64 needs api-version >= 8.0,
-# and flutter-tizen has no AOT for x86, so x86 builds are always debug.
-TARGET_ARCH="${TIZEN_TARGET_ARCH:-x86}"
-if [[ "$TARGET_ARCH" == "x86" ]]; then RELEASE=0; fi
+# probe branch: arm for the real Tizen 6.5 TV (x86 for the emulator). x64 needs api-version >= 8.0.
+# Probe builds are always debug (x86 has no AOT; debug keeps logs).
+TARGET_ARCH="${TIZEN_TARGET_ARCH:-arm}"
+RELEASE=0
 BUILD_ARGS=(tpk --device-profile "$DEVICE_PROFILE" --target-arch "$TARGET_ARCH")
 if [[ "$RELEASE" -eq 1 ]]; then
   BUILD_ARGS+=(--release)
