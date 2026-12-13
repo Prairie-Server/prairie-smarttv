@@ -1,3 +1,10 @@
+## 0.6.3+prairie.2 (path fork, not published)
+
+* Track info carries more of what the native player reports: `codec`
+  (FourCC) on video, audio and text tracks, `fps` on a single video track,
+  `sampleRate` on audio tracks and `subtitleType` on text tracks. All are
+  optional and null when the platform does not report them.
+
 ## 0.6.3+prairie.1 (path fork, not published)
 
 * Rebased onto upstream 0.6.3 (flutter-tizen/plugins c369404).
