@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 /// Prairie's dark, warm-amber TV theme — ported from src/styles.css's

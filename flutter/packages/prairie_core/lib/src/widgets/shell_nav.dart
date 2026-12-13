@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' hide Route;
 import 'package:flutter/services.dart';
 import 'package:prairie_core/prairie_core.dart';

@@ -2,3 +2,9 @@ include: package:flutter_lints/flutter.yaml
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
+
+# Flutter 3.47+ deprecates package:flutter/material.dart in favour of
+# package:material_ui. material_ui needs Dart >=3.13, but prairie_core is shared
+# with prairie_webos, whose bundled flutter-webos SDK is Dart 3.10.9. Each
+# material.dart import carries `// ignore: deprecated_member_use` so CI can run
+# the latest Flutter stable. Swap to material_ui once flutter-webos ships Dart 3.13.
