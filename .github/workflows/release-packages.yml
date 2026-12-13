@@ -188,9 +188,11 @@ jobs:
           # api-version 6.5 needs the 6.5 rootstrap (flutter-tizen e2e uses 6.0
           # because its sample apps target 6.0). Install both toolchains plus
           # NativeCLI.
+          # probe branch: x86 (emulator) builds use the mobile-6.5-emulator.core rootstrap.
           "$PM" install --accept-license --no-java-check \
             NativeCLI NativeToolchain-Gcc-9.2 \
-            IOT-Headed-6.5-NativeAppDevelopment-CLI || {
+            IOT-Headed-6.5-NativeAppDevelopment-CLI \
+            MOBILE-6.5-NativeAppDevelopment-CLI || {
             echo "::warning::Tizen package install failed — listing available packages:"
             "$PM" show-pkgs --tree || true
             exit 1
