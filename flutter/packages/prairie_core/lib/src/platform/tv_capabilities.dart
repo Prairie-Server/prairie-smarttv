@@ -225,6 +225,11 @@ const av1MinWebosVersion = 6.0;
 ///
 /// Uses `device_info_plus_webos` signals (version, screen size, HDR10/UHD
 /// flags) plus the native `video_player_drm` backend availability.
+///
+/// [dolbyAtmos] is the platform's own Dolby Atmos flag. Atmos is carried in
+/// Dolby Digital Plus (EAC3-JOC), so a panel that reports it decodes EAC3 and
+/// AC3; those are advertised only then. Without the flag the audio list stays
+/// at the conservative `aac` default and Dolby tracks are transcoded.
 TvPlaybackCapabilities buildWebosCapabilities({
   required double webosVersion,
   required int screenWidth,
@@ -232,6 +237,7 @@ TvPlaybackCapabilities buildWebosCapabilities({
   bool nativePlayerAvailable = true,
   bool? hdr10,
   bool? uhd,
+  bool? dolbyAtmos,
 }) {
   final codecsVideo = <String>['h264'];
   final major = webosVersion.floor();
@@ -253,11 +259,32 @@ TvPlaybackCapabilities buildWebosCapabilities({
 
   return TvPlaybackCapabilities(
     codecsVideo: codecsVideo,
-    codecsAudio: List<String>.from(TvPlaybackCapabilities.defaults.codecsAudio),
+    codecsAudio: dolbyAtmos == true
+        ? const ['aac', 'ac3', 'eac3']
+        : List<String>.from(TvPlaybackCapabilities.defaults.codecsAudio),
     containers: containers,
     maxResolution: maxRes,
     hdr: hdr10 ?? major >= 4,
   );
+}
+
+/// One `prairie.tv_capabilities` log line: the raw device signals the probe
+/// read, then the capabilities derived from them. Null signals are left out
+/// and keys are sorted, so lines from different TVs line up when compared.
+/// Never pass device identifiers (serials, DUIDs, `tizenId`) as signals.
+String describeTvCapabilityProbe({
+  required String platform,
+  required Map<String, Object?> signals,
+  required TvPlaybackCapabilities caps,
+}) {
+  final keys = signals.keys.where((k) => signals[k] != null).toList()..sort();
+  final read = keys.map((k) => '$k=${signals[k]}').join(' ');
+  return 'prairie.tv_capabilities: platform=$platform'
+      '${read.isEmpty ? '' : ' $read'}'
+      ' -> codecsVideo=${caps.codecsVideo} codecsAudio=${caps.codecsAudio}'
+      ' containers=${caps.containers} maxResolution=${caps.maxResolution}'
+      ' hdr=${caps.hdr} maxAudioChannels=${caps.maxAudioChannels}'
+      ' supportsHlsTranscode=${caps.supportsHlsTranscode}';
 }
 
 /// Map panel pixels to a Prairie `max_resolution` token.
