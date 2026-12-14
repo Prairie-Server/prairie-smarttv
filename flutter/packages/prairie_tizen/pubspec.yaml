@@ -22,6 +22,11 @@ dependencies:
   video_player_videohole:
     path: ../video_player_videohole
   device_info_plus_tizen: ^1.4.3
+  shared_preferences: ^2.5.5
+  # Hidden capability probe only (lib/platform/web_media_probe_tizen.dart);
+  # uses the TV's own web engine, so it adds ~8 KB to the release tpk.
+  webview_flutter: ^4.14.1
+  webview_flutter_tizen: ^0.12.1
 
 dev_dependencies:
   flutter_test:
