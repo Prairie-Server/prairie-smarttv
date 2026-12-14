@@ -48,6 +48,10 @@ class TizenWebMediaSupport {
     this.truehd,
     this.dts,
     this.dolbyVision,
+    this.hdr10Plus,
+    this.hlg,
+    this.dolbyVision5,
+    this.dolbyVision8,
   });
 
   final bool? av1;
@@ -57,8 +61,21 @@ class TizenWebMediaSupport {
   final bool? truehd;
   final bool? dts;
 
-  /// Logged only: Prairie has no Dolby Vision capability field yet.
+  /// Either Dolby Vision profile below; kept for older cached probe results.
   final bool? dolbyVision;
+
+  /// HEVC Main10 PQ 2160p with SMPTE ST 2094-40 dynamic metadata.
+  final bool? hdr10Plus;
+
+  /// HEVC Main10 HLG 2160p.
+  final bool? hlg;
+
+  /// `dvh1.05.06` (profile 5) and `dvh1.08.06` (profile 8).
+  final bool? dolbyVision5;
+  final bool? dolbyVision8;
+
+  /// Dolby Vision profiles measured as supported, ascending.
+  List<int> get dolbyVisionProfiles => [if (dolbyVision5 == true) 5, if (dolbyVision8 == true) 8];
 
   static bool? _b(Object? v) => v is bool ? v : null;
 
@@ -72,6 +89,10 @@ class TizenWebMediaSupport {
     truehd: _b(json['truehd']),
     dts: _b(json['dts']),
     dolbyVision: _b(json['dolbyVision']),
+    hdr10Plus: _b(json['hdr10Plus']),
+    hlg: _b(json['hlg']),
+    dolbyVision5: _b(json['dolbyVision5']),
+    dolbyVision8: _b(json['dolbyVision8']),
   );
 
   Map<String, Object?> toJson() => {
@@ -82,6 +103,10 @@ class TizenWebMediaSupport {
     'truehd': truehd,
     'dts': dts,
     'dolbyVision': dolbyVision,
+    'hdr10Plus': hdr10Plus,
+    'hlg': hlg,
+    'dolbyVision5': dolbyVision5,
+    'dolbyVision8': dolbyVision8,
   };
 
   /// `av1=true hdr10=true …` for the capability log line (nulls left out).
@@ -94,6 +119,8 @@ class TizenWebMediaSupport {
 /// - AV1 follows the web engine both ways: some 2020 (Tizen 5.5) Crystal UHD
 ///   panels lack AV1 decode, which the version floor alone can't see.
 /// - HDR follows the HEVC Main10 PQ 2160p `mediaCapabilities` answer.
+/// - HDR10+, HLG and Dolby Vision profiles are advertised only on an
+///   explicit yes (HDR10+ also needs HDR10); "not measured" stays off.
 /// - AC3/EAC3 stay on: Samsung documents both for every model year, so a web
 ///   engine "no" is more likely a WebView gap than a real one.
 /// - TrueHD and DTS are added only when the web engine says yes (Samsung
@@ -106,5 +133,13 @@ TvPlaybackCapabilities applyTizenWebMediaSupport(TvPlaybackCapabilities caps, Ti
   final audio = List<String>.from(caps.codecsAudio);
   if (web.truehd == true && !audio.contains('truehd')) audio.add('truehd');
   if (web.dts == true && !audio.contains('dts')) audio.add('dts');
-  return caps.copyWith(codecsVideo: video, codecsAudio: audio, hdr: web.hdr10 ?? caps.hdr);
+  final hdr = web.hdr10 ?? caps.hdr;
+  return caps.copyWith(
+    codecsVideo: video,
+    codecsAudio: audio,
+    hdr: hdr,
+    hdr10Plus: hdr && web.hdr10Plus == true,
+    hlg: web.hlg == true,
+    dolbyVisionProfiles: web.dolbyVisionProfiles,
+  );
 }

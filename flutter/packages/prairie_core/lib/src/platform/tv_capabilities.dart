@@ -10,6 +10,9 @@ class TvPlaybackCapabilities {
     required this.containers,
     required this.maxResolution,
     required this.hdr,
+    this.hdr10Plus = false,
+    this.hlg = false,
+    this.dolbyVisionProfiles = const <int>[],
     this.maxAudioChannels = 6,
     this.supportsHlsTranscode = true,
   });
@@ -19,6 +22,13 @@ class TvPlaybackCapabilities {
   final List<String> containers;
   final String maxResolution;
   final bool hdr;
+  /// HDR10+ (SMPTE ST 2094-40 dynamic metadata). Off unless measured.
+  final bool hdr10Plus;
+  /// HLG (ARIB STD-B67). Off unless measured.
+  final bool hlg;
+  /// Dolby Vision profiles the decoder takes natively (5, 8, ...). Empty
+  /// unless measured, so DV sources fall back to their HDR10/SDR base.
+  final List<int> dolbyVisionProfiles;
   /// Caps transcode-audio channel layout. `6` (5.1) is Samsung's documented
   /// ceiling for non-8K TVs — Moonfin's own reference client caps identically
   /// (`caps.uhd8K ? 8 : 6`); 7.1/8-channel is only documented on the 8K tier.
@@ -68,6 +78,9 @@ class TvPlaybackCapabilities {
     List<String>? containers,
     String? maxResolution,
     bool? hdr,
+    bool? hdr10Plus,
+    bool? hlg,
+    List<int>? dolbyVisionProfiles,
     int? maxAudioChannels,
     bool? supportsHlsTranscode,
   }) =>
@@ -77,6 +90,9 @@ class TvPlaybackCapabilities {
         containers: containers ?? this.containers,
         maxResolution: maxResolution ?? this.maxResolution,
         hdr: hdr ?? this.hdr,
+        hdr10Plus: hdr10Plus ?? this.hdr10Plus,
+        hlg: hlg ?? this.hlg,
+        dolbyVisionProfiles: dolbyVisionProfiles ?? this.dolbyVisionProfiles,
         maxAudioChannels: maxAudioChannels ?? this.maxAudioChannels,
         supportsHlsTranscode: supportsHlsTranscode ?? this.supportsHlsTranscode,
       );
@@ -191,7 +207,11 @@ TvPlaybackCapabilities buildTizenCapabilities({
 
   var maxRes = resolutionTokenFromSize(screenWidth, screenHeight);
   final treatAsUhd = uhd ?? (avplayAvailable && tizenVersion >= 5.0);
-  if (treatAsUhd && maxRes != '2160p') {
+  if (uhd8K) {
+    // The surface reports 1080p even on 8K panels (see above), so the model
+    // code is the only signal; 8K Neo QLEDs decode 4320p HEVC/AV1.
+    maxRes = '4320p';
+  } else if (treatAsUhd && maxRes != '2160p') {
     maxRes = '2160p';
   }
 
@@ -277,7 +297,8 @@ String describeTvCapabilityProbe({
       '${read.isEmpty ? '' : ' $read'}'
       ' -> codecsVideo=${caps.codecsVideo} codecsAudio=${caps.codecsAudio}'
       ' containers=${caps.containers} maxResolution=${caps.maxResolution}'
-      ' hdr=${caps.hdr} maxAudioChannels=${caps.maxAudioChannels}'
+      ' hdr=${caps.hdr} hdr10Plus=${caps.hdr10Plus} hlg=${caps.hlg}'
+      ' dolbyVisionProfiles=${caps.dolbyVisionProfiles} maxAudioChannels=${caps.maxAudioChannels}'
       ' supportsHlsTranscode=${caps.supportsHlsTranscode}';
 }
 
@@ -285,6 +306,7 @@ String describeTvCapabilityProbe({
 String resolutionTokenFromSize(int width, int height) {
   final w = width < 0 ? 0 : width;
   final h = height < 0 ? 0 : height;
+  if (h >= 4320 || w >= 7680) return '4320p';
   if (h >= 2160 || w >= 3840) return '2160p';
   if (h >= 1440 || w >= 2560) return '1440p';
   if (h >= 1080 || w >= 1920) return '1080p';
@@ -295,6 +317,9 @@ String resolutionTokenFromSize(int width, int height) {
 /// AVPlay `ADAPTIVE_INFO` FIXED_MAX_RESOLUTION value for a Prairie token.
 String avPlayFixedMaxResolution(String? token) {
   switch ((token ?? '').trim().toLowerCase()) {
+    case '4320p':
+    case '8k':
+      return '7680x4320';
     case '2160p':
     case '4k':
     case 'uhd':
