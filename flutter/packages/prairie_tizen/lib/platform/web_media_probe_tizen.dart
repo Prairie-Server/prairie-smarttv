@@ -169,14 +169,18 @@ const String _probeHtml = r'''
     dolbyVision8: dv8
   };
   var av1Uhd = {contentType: av1}; for (var k in uhd) av1Uhd[k] = uhd[k];
+  // HEVC Main10 level 6.1 at 8K; only consulted on 8K models.
+  var hevc8k = {contentType: 'video/mp4; codecs="hvc1.2.4.L183.B0"', width: 7680, height: 4320, bitrate: 80000000, framerate: 24};
   Promise.all([
     decode(hdr(hevc10, 'pq')), decode(av1Uhd),
-    decode(hdr(hevc10, 'pq', 'smpteSt2094-40')), decode(hdr(hevc10, 'hlg'))
+    decode(hdr(hevc10, 'pq', 'smpteSt2094-40')), decode(hdr(hevc10, 'hlg')),
+    decode(hevc8k)
   ]).then(function (r) {
     // Main10 alone does not prove HDR: no mediaCapabilities answer keeps the native flag.
     out.hdr10 = r[0];
     out.hdr10Plus = r[2];
     out.hlg = r[3];
+    out.decode8K = r[4];
     // A 2160p "no" can still mean 1080p AV1 works, so fall back to canPlayType.
     out.av1 = r[1] === true ? true : (can(av1) || can('video/mp4; codecs="av01.0.08M.08"'));
     PrairieProbe.postMessage(JSON.stringify(out));

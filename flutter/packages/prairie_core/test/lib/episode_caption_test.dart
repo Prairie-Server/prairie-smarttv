@@ -2,6 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prairie_core/src/lib/detail_metadata.dart';
 
 void main() {
+  test('resolution badges cover 8K', () {
+    expect(resolutionLabel('4320p'), '8K');
+    expect(resolutionLabel('8K'), '8K');
+    expect(resolutionLabel('2160p'), '4K');
+    expect(resolutionLabel('1080p'), 'HD');
+  });
+
   test('episode codes are zero-padded', () {
     expect(episodeCode(1, 2), 'S01E02');
     expect(episodeCode(12, 104), 'S12E104');

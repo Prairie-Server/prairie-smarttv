@@ -102,6 +102,22 @@ void main() {
       expect(back.dolbyVisionProfiles, [5]);
     });
 
+    test('an 8K model drops to 2160p only when 8K decode is measured as unsupported', () {
+      final base = TvPlaybackCapabilities.defaults.copyWith(maxResolution: '4320p');
+      expect(applyTizenWebMediaSupport(base, const TizenWebMediaSupport(decode8K: false)).maxResolution, '2160p');
+      expect(applyTizenWebMediaSupport(base, const TizenWebMediaSupport(decode8K: true)).maxResolution, '4320p');
+      expect(applyTizenWebMediaSupport(base, const TizenWebMediaSupport()).maxResolution, '4320p');
+    });
+
+    test('8K decode never raises a 4K model', () {
+      final caps = applyTizenWebMediaSupport(
+        TvPlaybackCapabilities.defaults,
+        const TizenWebMediaSupport(decode8K: true),
+      );
+      expect(caps.maxResolution, '2160p');
+      expect(TizenWebMediaSupport.fromJson(const {'decode8K': true}).decode8K, isTrue);
+    });
+
     test('never removes AC-3 or E-AC-3', () {
       final caps = applyTizenWebMediaSupport(base, TizenWebMediaSupport.fromJson({'ac3': false, 'eac3': false}));
       for (final c in base.codecsAudio) {

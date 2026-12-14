@@ -52,6 +52,7 @@ class TizenWebMediaSupport {
     this.hlg,
     this.dolbyVision5,
     this.dolbyVision8,
+    this.decode8K,
   });
 
   final bool? av1;
@@ -74,6 +75,10 @@ class TizenWebMediaSupport {
   final bool? dolbyVision5;
   final bool? dolbyVision8;
 
+  /// HEVC Main10 at 7680x4320 (`mediaCapabilities`). Only ever lowers an
+  /// 8K model to 2160p: a 4K panel that can decode 8K is not sent 8K.
+  final bool? decode8K;
+
   /// Dolby Vision profiles measured as supported, ascending.
   List<int> get dolbyVisionProfiles => [if (dolbyVision5 == true) 5, if (dolbyVision8 == true) 8];
 
@@ -93,6 +98,7 @@ class TizenWebMediaSupport {
     hlg: _b(json['hlg']),
     dolbyVision5: _b(json['dolbyVision5']),
     dolbyVision8: _b(json['dolbyVision8']),
+    decode8K: _b(json['decode8K']),
   );
 
   Map<String, Object?> toJson() => {
@@ -107,6 +113,7 @@ class TizenWebMediaSupport {
     'hlg': hlg,
     'dolbyVision5': dolbyVision5,
     'dolbyVision8': dolbyVision8,
+    'decode8K': decode8K,
   };
 
   /// `av1=true hdr10=true …` for the capability log line (nulls left out).
@@ -121,6 +128,8 @@ class TizenWebMediaSupport {
 /// - HDR follows the HEVC Main10 PQ 2160p `mediaCapabilities` answer.
 /// - HDR10+, HLG and Dolby Vision profiles are advertised only on an
 ///   explicit yes (HDR10+ also needs HDR10); "not measured" stays off.
+/// - An 8K model whose engine says it can't decode HEVC at 4320p drops to
+///   2160p; "not measured" keeps the model's 4320p.
 /// - AC3/EAC3 stay on: Samsung documents both for every model year, so a web
 ///   engine "no" is more likely a WebView gap than a real one.
 /// - TrueHD and DTS are added only when the web engine says yes (Samsung
@@ -134,7 +143,10 @@ TvPlaybackCapabilities applyTizenWebMediaSupport(TvPlaybackCapabilities caps, Ti
   if (web.truehd == true && !audio.contains('truehd')) audio.add('truehd');
   if (web.dts == true && !audio.contains('dts')) audio.add('dts');
   final hdr = web.hdr10 ?? caps.hdr;
+  final maxResolution =
+      caps.maxResolution == '4320p' && web.decode8K == false ? '2160p' : caps.maxResolution;
   return caps.copyWith(
+    maxResolution: maxResolution,
     codecsVideo: video,
     codecsAudio: audio,
     hdr: hdr,

@@ -151,6 +151,7 @@ ItemVersion? preferredVersion(ItemDetail detail) {
 String? resolutionLabel(String? raw) {
   if (raw == null || raw.isEmpty) return null;
   final lower = raw.toLowerCase();
+  if (lower.contains('4320') || lower.contains('8k')) return '8K';
   if (lower.contains('2160') || lower.contains('4k')) return '4K';
   if (lower.contains('1080') || lower.contains('720')) return 'HD';
   if (lower.contains('480')) return 'SD';
