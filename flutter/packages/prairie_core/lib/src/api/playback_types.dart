@@ -29,6 +29,9 @@ class BuildPlaybackStartInput {
     this.containers,
     this.maxResolution,
     this.hdr,
+    this.hdr10Plus = false,
+    this.hlg = false,
+    this.dolbyVisionProfiles = const <int>[],
     this.maxAudioChannels,
     this.audioTrackIndex,
     this.playbackAttemptId,
@@ -47,6 +50,12 @@ class BuildPlaybackStartInput {
   final List<String>? containers;
   final String? maxResolution;
   final bool? hdr;
+
+  /// HDR formats beyond HDR10, as measured on the device. Off by default, so
+  /// a client that never measured them keeps the server on HDR10/SDR.
+  final bool hdr10Plus;
+  final bool hlg;
+  final List<int> dolbyVisionProfiles;
   final int? maxAudioChannels;
 
   /// Source audio stream ordinal to play; null lets the server choose.
@@ -75,6 +84,13 @@ Map<String, dynamic> buildPlaybackStartRequest(BuildPlaybackStartInput input) {
   final containers = input.containers ?? TvCapabilities.containers;
   final maxResolution = input.maxResolution ?? TvCapabilities.maxResolution;
   final hdr = input.hdr ?? TvCapabilities.hdr;
+  // Same facts for decoder and output: a TV's panel is its own output.
+  final hdrDetails = {
+    'hdr10': hdr,
+    'hdr10_plus': hdr && input.hdr10Plus,
+    'hlg': input.hlg,
+    'dolby_vision_profiles': List<int>.unmodifiable(input.dolbyVisionProfiles),
+  };
   final maxAudioChannels = input.maxAudioChannels ?? TvCapabilities.maxAudioChannels;
 
   // The v3 planner selects the route from the delivery classes the client
@@ -187,12 +203,7 @@ Map<String, dynamic> buildPlaybackStartRequest(BuildPlaybackStartInput input) {
       'containers': containers,
       'max_resolution': maxResolution,
       'hdr': hdr,
-      'hdr_details': {
-        'hdr10': hdr,
-        'hdr10_plus': false,
-        'hlg': false,
-        'dolby_vision_profiles': const <int>[],
-      },
+      'hdr_details': hdrDetails,
     },
     'client_playback_context': {
       'protocol_version': 3,
@@ -204,12 +215,7 @@ Map<String, dynamic> buildPlaybackStartRequest(BuildPlaybackStartInput input) {
         'platform': input.devicePlatform,
       },
       'output': {
-        'hdr_details': {
-          'hdr10': hdr,
-          'hdr10_plus': false,
-          'hlg': false,
-          'dolby_vision_profiles': const <int>[],
-        },
+        'hdr_details': {...hdrDetails},
         'sink_type': 'display',
       },
       'deliveries': deliveries,

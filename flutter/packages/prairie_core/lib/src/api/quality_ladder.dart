@@ -219,6 +219,9 @@ int resolveNativeHeight(String resolution, List<QualityLadderRung> ladder) {
   }
 
   switch (needle) {
+    case '4320p':
+    case '8k':
+      return 4320;
     case '2160p':
     case '4k':
     case 'uhd':
@@ -286,7 +289,12 @@ List<QualityOption> buildQualityOptions({
     }
     if (id == 'original' || id == 'source' || id == 'max') {
       final res = (sourceResolutionLabel ?? '').trim();
-      final displayRes = res == '2160p' ? '4K' : (res.isEmpty ? 'Original' : res);
+      final displayRes = switch (res) {
+        '4320p' => '8K',
+        '2160p' => '4K',
+        '' => 'Original',
+        _ => res,
+      };
       final methodLabel = _playMethodLabel(playMethod);
       final bitrateLabel = sourceBitrateKbps > 0 ? formatQualityBitrate(sourceBitrateKbps) : '';
       final sublabel = [methodLabel, bitrateLabel].where((s) => s.isNotEmpty).join(' · ');

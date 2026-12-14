@@ -128,7 +128,9 @@ class _TizenWebMediaProbeHostState extends ConsumerState<TizenWebMediaProbeHost>
 }
 
 /// Posts one JSON object of booleans to `PrairieProbe`. `mediaCapabilities`
-/// (2160p; HDR10 asks for HEVC Main10 with PQ/BT.2020) wins over `canPlayType` when present.
+/// (2160p; HDR10 asks for HEVC Main10 with PQ/BT.2020, HDR10+ adds ST 2094-40
+/// metadata, HLG swaps the transfer) wins over `canPlayType` when present. An
+/// engine that rejects an unknown dictionary value answers null (not measured).
 const String _probeHtml = r'''
 <!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
 (function () {
@@ -149,18 +151,32 @@ const String _probeHtml = r'''
   var hevc10 = 'video/mp4; codecs="hvc1.2.4.L153.B0"';
   var av1 = 'video/mp4; codecs="av01.0.13M.10"';
   var uhd = {width: 3840, height: 2160, bitrate: 20000000, framerate: 24};
-  function pq(t) { var c = {contentType: t, transferFunction: 'pq', colorGamut: 'rec2020'}; for (var k in uhd) c[k] = uhd[k]; return c; }
+  function hdr(t, tf, meta) {
+    var c = {contentType: t, transferFunction: tf, colorGamut: 'rec2020'};
+    if (meta) c.hdrMetadataType = meta;
+    for (var k in uhd) c[k] = uhd[k];
+    return c;
+  }
+  var dv5 = can('video/mp4; codecs="dvh1.05.06"');
+  var dv8 = can('video/mp4; codecs="dvh1.08.06"');
   var out = {
     ac3: can('audio/mp4; codecs="ac-3"'),
     eac3: can('audio/mp4; codecs="ec-3"'),
     truehd: can('audio/mp4; codecs="mlpa"'),
     dts: can('audio/mp4; codecs="dtsc"') || can('audio/mp4; codecs="dtse"') || can('audio/mp4; codecs="dtsx"'),
-    dolbyVision: can('video/mp4; codecs="dvh1.05.06"') || can('video/mp4; codecs="dvh1.08.06"')
+    dolbyVision: dv5 || dv8,
+    dolbyVision5: dv5,
+    dolbyVision8: dv8
   };
   var av1Uhd = {contentType: av1}; for (var k in uhd) av1Uhd[k] = uhd[k];
-  Promise.all([decode(pq(hevc10)), decode(av1Uhd)]).then(function (r) {
+  Promise.all([
+    decode(hdr(hevc10, 'pq')), decode(av1Uhd),
+    decode(hdr(hevc10, 'pq', 'smpteSt2094-40')), decode(hdr(hevc10, 'hlg'))
+  ]).then(function (r) {
     // Main10 alone does not prove HDR: no mediaCapabilities answer keeps the native flag.
     out.hdr10 = r[0];
+    out.hdr10Plus = r[2];
+    out.hlg = r[3];
     // A 2160p "no" can still mean 1080p AV1 works, so fall back to canPlayType.
     out.av1 = r[1] === true ? true : (can(av1) || can('video/mp4; codecs="av01.0.08M.08"'));
     PrairieProbe.postMessage(JSON.stringify(out));

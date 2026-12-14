@@ -173,7 +173,8 @@ void main() {
         'prairie.tv_capabilities: platform=webos dolbyAtmos=false hdr10=true uhd=true'
         ' -> codecsVideo=[h264, hevc] codecsAudio=[aac]'
         ' containers=[mp4, mpegts, hls, mkv] maxResolution=2160p'
-        ' hdr=true maxAudioChannels=6 supportsHlsTranscode=true',
+        ' hdr=true hdr10Plus=false hlg=false dolbyVisionProfiles=[]'
+        ' maxAudioChannels=6 supportsHlsTranscode=true',
       );
     });
 
@@ -209,6 +210,16 @@ void main() {
     test('buildTizenCapabilities reports 8 when uhd8K is passed', () {
       final caps = buildTizenCapabilities(tizenVersion: 6.5, screenWidth: 7680, screenHeight: 4320, uhd8K: true);
       expect(caps.maxAudioChannels, 8);
+    });
+
+    test('buildTizenCapabilities reports 4320p on 8K models even with a 1080p surface', () {
+      final caps = buildTizenCapabilities(tizenVersion: 6.5, screenWidth: 1920, screenHeight: 1080, uhd8K: true);
+      expect(caps.maxResolution, '4320p');
+    });
+
+    test('buildTizenCapabilities stays at 2160p on 4K models', () {
+      final caps = buildTizenCapabilities(tizenVersion: 6.5, screenWidth: 1920, screenHeight: 1080);
+      expect(caps.maxResolution, '2160p');
     });
 
     test('applyAudioChannelOverride raises the cap to 8 when is8KPanel is set', () {
