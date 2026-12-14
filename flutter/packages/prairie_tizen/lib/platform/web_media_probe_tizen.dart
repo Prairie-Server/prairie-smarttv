@@ -105,7 +105,8 @@ class _TizenWebMediaProbeHostState extends ConsumerState<TizenWebMediaProbeHost>
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    if (controller == null) return widget.child;
+    // Same tree shape before and after the probe: swapping only the WebView
+    // slot keeps the app subtree (navigation, playback) mounted.
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Stack(
@@ -116,7 +117,9 @@ class _TizenWebMediaProbeHostState extends ConsumerState<TizenWebMediaProbeHost>
             top: 0,
             width: 1,
             height: 1,
-            child: ExcludeFocus(child: IgnorePointer(child: WebViewWidget(controller: controller))),
+            child: controller == null
+                ? const SizedBox.shrink()
+                : ExcludeFocus(child: IgnorePointer(child: WebViewWidget(controller: controller))),
           ),
         ],
       ),
@@ -132,7 +135,7 @@ const String _probeHtml = r'''
   var v = document.createElement('video');
   function can(t) {
     try {
-      if (window.MediaSource && MediaSource.isTypeSupported) return MediaSource.isTypeSupported(t);
+      if (window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported(t)) return true;
       return v.canPlayType(t) !== '';
     } catch (e) { return null; }
   }
