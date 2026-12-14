@@ -17,6 +17,7 @@ export 'src/models/watch_detail.dart';
 export 'src/player/buffering_quality.dart';
 export 'src/player/loading_spinner_gate.dart';
 export 'src/player/playback_markers.dart';
+export 'src/player/playback_end.dart';
 export 'src/player/remote_media_keys.dart';
 export 'src/player/sleep_timer.dart';
 export 'src/player/theme_music.dart';

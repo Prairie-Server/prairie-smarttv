@@ -838,6 +838,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     });
     _completedSub = backend.completedStream.listen((_) {
       if (!mounted || !identical(_backend, backend)) return;
+      final t = _position.inMilliseconds / 1000.0;
+      final total = _sourceDurationSeconds;
+      if (total != null && isEarlyCompletion(t, total, windowSeconds: _endStallWindowSeconds)) {
+        // A stream whose header carries no duration (progressive remux) is
+        // "completed" by the native player right after the first frame.
+        // Replan instead of skipping to the next episode.
+        backend.reportDiagnostic('completed_early:pos=${(t * 1000).round()}');
+        if (_exiting || _ended || _recovering || _error != null) return;
+        unawaited(_onPlaybackFailure(
+          'Playback ended at ${t.toStringAsFixed(1)}s of ${total.toStringAsFixed(0)}s',
+          classification: 'player_failure',
+        ));
+        return;
+      }
       _onPlaybackEnded();
     });
     // Only a selected track's cues draw: with subtitles off (picked,
