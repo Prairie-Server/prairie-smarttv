@@ -317,7 +317,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       const SizedBox(height: 10),
       _SettingsRow(
         label: 'Audio / display',
-        hint: '${_codecListLabel(caps.codecsAudio)} (max ${caps.maxAudioChannels}ch) · Max ${caps.maxResolution} · HDR ${caps.hdr ? 'Yes' : 'No'}',
+        hint: '${_codecListLabel(caps.codecsAudio)} (max ${caps.maxAudioChannels}ch) · Max ${caps.maxResolution} · HDR ${_hdrFormatsLabel(caps)}',
       ),
       const SizedBox(height: 10),
       _SettingsToggleRow(
@@ -394,6 +394,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     null || 'auto' => 'Automatic',
     final other => other,
   };
+
+  String _hdrFormatsLabel(TvPlaybackCapabilities caps) {
+    final formats = [
+      if (caps.hdr) 'HDR10',
+      if (caps.hdr10Plus) 'HDR10+',
+      if (caps.hlg) 'HLG',
+      for (final p in caps.dolbyVisionProfiles) 'DV P$p',
+    ];
+    return formats.isEmpty ? 'No' : formats.join(', ');
+  }
 
   String _codecListLabel(List<String> codecs) => codecs.isEmpty ? 'None' : codecs.map((c) => c.toUpperCase()).join(', ');
 
@@ -617,12 +627,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return [
       const Text('About', style: TextStyle(color: PrairieColors.ink, fontFamily: 'Fraunces', fontSize: 22)),
       const SizedBox(height: 16),
+      // Play method is shown once, under Diagnostics.
       _SettingsRow(label: 'Client', value: identity.deviceName),
-      const SizedBox(height: 10),
-      _SettingsRow(
-        label: 'Play method',
-        value: _playMethodLabel(resolveForcedPlayMethod(_settings)),
-      ),
     ];
   }
 

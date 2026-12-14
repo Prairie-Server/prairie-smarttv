@@ -40,6 +40,51 @@ void main() {
     expect(decode.cast<Map<String, dynamic>>().any((e) => e['codec'] == 'hevc'), isFalse);
   });
 
+  test('hdr_details defaults to HDR10 only', () {
+    final body = buildPlaybackStartRequest(
+      const BuildPlaybackStartInput(fileId: 42, profileId: 'profile-1', playbackAttemptId: 'attempt-12345678', hdr: true),
+    );
+    for (final details in [
+      body['client_capabilities']['hdr_details'],
+      body['client_playback_context']['output']['hdr_details'],
+    ]) {
+      expect(details, {'hdr10': true, 'hdr10_plus': false, 'hlg': false, 'dolby_vision_profiles': <int>[]});
+    }
+  });
+
+  test('hdr_details carries measured HDR10+, HLG and Dolby Vision profiles', () {
+    final body = buildPlaybackStartRequest(
+      const BuildPlaybackStartInput(
+        fileId: 42,
+        profileId: 'profile-1',
+        playbackAttemptId: 'attempt-12345678',
+        hdr: true,
+        hdr10Plus: true,
+        hlg: true,
+        dolbyVisionProfiles: [5, 8],
+      ),
+    );
+    for (final details in [
+      body['client_capabilities']['hdr_details'],
+      body['client_playback_context']['output']['hdr_details'],
+    ]) {
+      expect(details, {'hdr10': true, 'hdr10_plus': true, 'hlg': true, 'dolby_vision_profiles': [5, 8]});
+    }
+  });
+
+  test('HDR10+ is not claimed without HDR10', () {
+    final body = buildPlaybackStartRequest(
+      const BuildPlaybackStartInput(
+        fileId: 42,
+        profileId: 'profile-1',
+        playbackAttemptId: 'attempt-12345678',
+        hdr: false,
+        hdr10Plus: true,
+      ),
+    );
+    expect(body['client_capabilities']['hdr_details']['hdr10_plus'], isFalse);
+  });
+
   test('omits video_decode when H.264 is not advertised', () {
     final body = buildPlaybackStartRequest(
       const BuildPlaybackStartInput(

@@ -67,6 +67,57 @@ void main() {
       expect(applyTizenWebMediaSupport(base.copyWith(hdr: true), TizenWebMediaSupport.fromJson({})).hdr, isTrue);
     });
 
+    test('HDR10+, HLG and Dolby Vision stay off unless measured', () {
+      final caps = applyTizenWebMediaSupport(base, TizenWebMediaSupport.fromJson({'hdr10': true}));
+      expect(caps.hdr10Plus, isFalse);
+      expect(caps.hlg, isFalse);
+      expect(caps.dolbyVisionProfiles, isEmpty);
+    });
+
+    test('advertises measured HDR10+, HLG and Dolby Vision profiles', () {
+      final caps = applyTizenWebMediaSupport(
+        base,
+        TizenWebMediaSupport.fromJson(
+          {'hdr10': true, 'hdr10Plus': true, 'hlg': true, 'dolbyVision5': false, 'dolbyVision8': true},
+        ),
+      );
+      expect(caps.hdr10Plus, isTrue);
+      expect(caps.hlg, isTrue);
+      expect(caps.dolbyVisionProfiles, [8]);
+    });
+
+    test('HDR10+ needs HDR10', () {
+      final caps = applyTizenWebMediaSupport(
+        base.copyWith(hdr: true),
+        TizenWebMediaSupport.fromJson({'hdr10': false, 'hdr10Plus': true}),
+      );
+      expect(caps.hdr10Plus, isFalse);
+    });
+
+    test('new probe keys round-trip through the cache JSON', () {
+      const web = TizenWebMediaSupport(hdr10Plus: true, hlg: false, dolbyVision5: true, dolbyVision8: false);
+      final back = TizenWebMediaSupport.fromJson(web.toJson());
+      expect(back.hdr10Plus, isTrue);
+      expect(back.hlg, isFalse);
+      expect(back.dolbyVisionProfiles, [5]);
+    });
+
+    test('an 8K model drops to 2160p only when 8K decode is measured as unsupported', () {
+      final base = TvPlaybackCapabilities.defaults.copyWith(maxResolution: '4320p');
+      expect(applyTizenWebMediaSupport(base, const TizenWebMediaSupport(decode8K: false)).maxResolution, '2160p');
+      expect(applyTizenWebMediaSupport(base, const TizenWebMediaSupport(decode8K: true)).maxResolution, '4320p');
+      expect(applyTizenWebMediaSupport(base, const TizenWebMediaSupport()).maxResolution, '4320p');
+    });
+
+    test('8K decode never raises a 4K model', () {
+      final caps = applyTizenWebMediaSupport(
+        TvPlaybackCapabilities.defaults,
+        const TizenWebMediaSupport(decode8K: true),
+      );
+      expect(caps.maxResolution, '2160p');
+      expect(TizenWebMediaSupport.fromJson(const {'decode8K': true}).decode8K, isTrue);
+    });
+
     test('never removes AC-3 or E-AC-3', () {
       final caps = applyTizenWebMediaSupport(base, TizenWebMediaSupport.fromJson({'ac3': false, 'eac3': false}));
       for (final c in base.codecsAudio) {
