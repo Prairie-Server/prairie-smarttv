@@ -788,12 +788,28 @@ String _newPlaybackRequestId() {
 String resolvePlaybackStreamUrl(String serverUrl, PlaybackSessionResponse session, String accessToken) {
   final uri = Uri.tryParse(session.streamUrl);
   // `st` is the v2 stream grant. Appending the session access token beside it
-  // is not harmless: the server validates any `token` it is given, so an
-  // expired access token 401s a stream the grant alone would authorize.
-  if (uri != null && (uri.queryParameters.containsKey('token') || uri.queryParameters.containsKey('st'))) {
+  // is not harmless: the server validates any `token` it is given and then
+  // ignores the grant, so an expired access token 401s a stream the grant
+  // alone would authorize.
+  if (uri != null &&
+      (uri.queryParameters.containsKey('token') || uri.queryParameters.containsKey('st') || _hasPathStreamGrant(uri))) {
     return buildStreamUrl(serverUrl, session.streamUrl, null);
   }
   return buildStreamUrl(serverUrl, session.streamUrl, accessToken);
+}
+
+/// Whether [uri] carries the stream grant in its path, as v3 HLS transcodes
+/// do (`/playback/transcode/{session_id}/st/{st}/master.m3u8`), so the
+/// playlist's relative segment URLs inherit it. Matches only that route
+/// shape: an `st` segment elsewhere is not a grant.
+bool _hasPathStreamGrant(Uri uri) {
+  final s = uri.pathSegments;
+  for (var i = 0; i + 4 < s.length; i++) {
+    if (s[i] == 'playback' && s[i + 1] == 'transcode' && s[i + 2].isNotEmpty && s[i + 3] == 'st' && s[i + 4].isNotEmpty) {
+      return true;
+    }
+  }
+  return false;
 }
 
 double _clampPosition(double position) => position.isFinite && position > 0 ? position : 0.0;

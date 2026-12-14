@@ -34,4 +34,22 @@ void main() {
     final url = resolvePlaybackStreamUrl('https://prairie.example', session, 'stale');
     expect(url, 'https://prairie.example/api/v2/stream/abc?st=grant');
   });
+
+  test('a path-granted v3 HLS URL is not given the session token', () {
+    const session = PlaybackSessionResponse(
+      sessionId: 's', mediaFileId: 1, playMethod: 'transcode', position: 0, isPaused: false,
+      streamUrl: '/api/v2/playback/transcode/s/st/grant/master.m3u8', audioTrackIndex: 0,
+    );
+    final url = resolvePlaybackStreamUrl('https://prairie.example', session, 'stale');
+    expect(url, 'https://prairie.example/api/v2/playback/transcode/s/st/grant/master.m3u8');
+  });
+
+  test('a URL without a grant still gets the session token', () {
+    const session = PlaybackSessionResponse(
+      sessionId: 's', mediaFileId: 1, playMethod: 'direct', position: 0, isPaused: false,
+      streamUrl: '/api/v1/videos/1/st/2', audioTrackIndex: 0,
+    );
+    final url = resolvePlaybackStreamUrl('https://prairie.example', session, 'access');
+    expect(url, 'https://prairie.example/api/v1/videos/1/st/2?token=access');
+  });
 }
