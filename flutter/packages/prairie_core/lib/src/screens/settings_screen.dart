@@ -298,7 +298,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       const SizedBox(height: 10),
       _SettingsToggleRow(
         label: '8K panel',
-        hint: 'This TV is an 8K model — raises the audio channel cap sent to the server from 5.1/6 to 7.1/8. No way to detect this automatically.',
+        hint: 'Force 7.1/8-channel audio. Known Samsung 8K models are detected from the model code; use this only if yours was missed.',
         value: _settings.is8KPanel,
         onChanged: (v) => _updateSettings((s) => s.copyWith(is8KPanel: v)),
       ),

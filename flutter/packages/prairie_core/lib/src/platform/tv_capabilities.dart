@@ -22,8 +22,8 @@ class TvPlaybackCapabilities {
   /// Caps transcode-audio channel layout. `6` (5.1) is Samsung's documented
   /// ceiling for non-8K TVs — Moonfin's own reference client caps identically
   /// (`caps.uhd8K ? 8 : 6`); 7.1/8-channel is only documented on the 8K tier.
-  /// We have no 8K-panel detection yet (see [buildTizenCapabilities]), so
-  /// this is always `6` until that's wired up.
+  /// On Tizen the 8K tier comes from the model code (see
+  /// [parseSamsungModelCode]); the `8K panel` setting can still force it.
   final int maxAudioChannels;
   /// Whether the active video backend can play an HLS stream at all —
   /// distinct from [codecsVideo]/[containers] (which describe the *source*
@@ -113,12 +113,10 @@ bool probeAv1Support({
 /// codec every year's page explicitly excludes ("The DTS Audio codec is not
 /// supported on 20XX TVs"), matching `testDtsSupport() => false`.
 ///
-/// TrueHD is left out: Moonfin only advertises it behind an explicit
-/// "experimental" settings toggle plus a live `webapis.systeminfo
-/// .isSupportedAudioCodec('TrueHD')` query — a Tizen **Web** API (WebKit/JS
-/// runtime only), unreachable from this native Flutter/Tizen app without a
-/// WebView bridge. That bridge is deliberately not built here; revisit
-/// TrueHD once/if it is.
+/// TrueHD and DTS are left out here and added only when the TV's own web
+/// engine reports them (see [applyTizenWebMediaSupport]); `webapis` itself
+/// is not reachable from a flutter-tizen WebView, so `canPlayType` /
+/// `mediaCapabilities` are the closest live answer.
 List<String> probeAudioCodecSupport({required double tizenVersion}) {
   return const ['aac', 'ac3', 'eac3'];
 }
@@ -139,8 +137,8 @@ TvPlaybackCapabilities applyAv1AdvertiseOverrides(
 }
 
 /// Apply the user's manual 8K-panel override (`PlaybackSettings.is8KPanel`)
-/// to the base capabilities' audio channel cap — see [buildTizenCapabilities]
-/// `uhd8K` doc for why this can't be auto-detected instead.
+/// to the base capabilities' audio channel cap. Detection from the model code
+/// already sets 8 channels on known 8K models; this only forces it on.
 TvPlaybackCapabilities applyAudioChannelOverride(TvPlaybackCapabilities caps, {bool is8KPanel = false}) =>
     is8KPanel ? caps.copyWith(maxAudioChannels: 8) : caps;
 
@@ -157,18 +155,14 @@ TvPlaybackCapabilities applyAudioChannelOverride(TvPlaybackCapabilities caps, {b
 /// available on Tizen ≥ 5.0, we assume UHD (same class of panels that ship
 /// with AVPlay apps).
 ///
-/// [uhd8K] has no auto-detection at all, and unlike [uhd] there's no
-/// screen-size heuristic to fall back on either: Samsung TV apps render at a
-/// fixed 1080p reference surface that the platform then upscales to the
-/// physical panel, so every size signal available to app code — Flutter's
-/// `PlatformDispatcher.displays` and `device_info_plus_tizen`'s
-/// `screenWidth`/`screenHeight` (itself backed by the native
-/// `http://tizen.org/feature/screen.width`/`.height` keys) — reports that
-/// same fixed 1920×1080 regardless of whether the physical panel is 1080p,
-/// 4K, or 8K. Confirmed empirically on a real 8K Neo QLED unit: both APIs
-/// came back 1920×1080-derived. [uhd8K] is therefore a manual signal from
-/// `PlaybackSettings.is8KPanel` — there is no better answer available from
-/// application code on this platform. Defaults to `false`.
+/// [uhd8K] can't come from the screen size: Samsung TV apps render at a
+/// fixed 1080p reference surface that the platform upscales, so Flutter's
+/// `PlatformDispatcher.displays`, `device_info_plus_tizen`'s
+/// `screenWidth`/`screenHeight` and the WebView's `screen` all report
+/// 1920×1080 on a real 8K Neo QLED. Callers derive it from the model code
+/// instead ([parseSamsungModelCode]); the `8K panel` setting
+/// ([applyAudioChannelOverride]) remains as a manual override. Defaults to
+/// `false`.
 TvPlaybackCapabilities buildTizenCapabilities({
   required double tizenVersion,
   required int screenWidth,
