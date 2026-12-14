@@ -617,12 +617,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return [
       const Text('About', style: TextStyle(color: PrairieColors.ink, fontFamily: 'Fraunces', fontSize: 22)),
       const SizedBox(height: 16),
+      // Play method is shown once, under Diagnostics.
       _SettingsRow(label: 'Client', value: identity.deviceName),
-      const SizedBox(height: 10),
-      _SettingsRow(
-        label: 'Play method',
-        value: _playMethodLabel(resolveForcedPlayMethod(_settings)),
-      ),
     ];
   }
 
