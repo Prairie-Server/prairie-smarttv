@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Tizen;
 using Tizen.Applications;
 using Tizen.Flutter.Embedding;
@@ -23,6 +23,17 @@ namespace Runner
             base.OnCreate();
 
             GeneratedPluginRegistrant.RegisterPlugins(this);
+
+            // Probe v2 (experiment only): what the TV exposes outside webapis.
+            var probe = new MethodChannel("org.prairieserver.prairie/probe");
+            probe.SetMethodCallHandler((call) =>
+            {
+                if (call.Method == "dump")
+                {
+                    return ProbeDump.Run();
+                }
+                throw new MissingPluginException();
+            });
 
             var deviceName = new MethodChannel(DeviceNameChannel);
             deviceName.SetMethodCallHandler((call) =>

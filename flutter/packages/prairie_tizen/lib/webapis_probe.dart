@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:device_info_plus_tizen/device_info_plus_tizen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -89,6 +90,16 @@ class _ProbeAppState extends State<_ProbeApp> {
       _add('native.screen', '${info.screenWidth}x${info.screenHeight}');
     } catch (err) {
       _add('native.error', err);
+    }
+    try {
+      final dump = await const MethodChannel('org.prairieserver.prairie/probe')
+          .invokeListMethod<String>('dump');
+      for (final line in dump ?? const <String>[]) {
+        final i = line.indexOf('=');
+        _add('v2.${i < 0 ? line : line.substring(0, i)}', i < 0 ? '' : line.substring(i + 1));
+      }
+    } catch (err) {
+      _add('v2.error', err);
     }
   }
 
