@@ -2371,11 +2371,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   ],
                                 ),
                                 const Spacer(),
-                                Text(
-                                  widget.launch.title ?? '',
-                                  style: const TextStyle(fontFamily: 'Fraunces', fontSize: 20, color: PrairieColors.ink),
-                                ),
-                                const SizedBox(height: 12),
                                 Row(
                                   children: [
                                     Text(_formatDuration(_position), style: const TextStyle(color: PrairieColors.muted)),
