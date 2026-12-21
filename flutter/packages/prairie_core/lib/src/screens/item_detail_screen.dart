@@ -1554,9 +1554,9 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                 ),
               ),
               const SizedBox(height: 6),
-              // "S01E02 · Title" over air date and runtime, as on tvOS.
+              // "2. Title" over air date and runtime.
               Text(
-                episodeCardTitle(seasonNumber: episode.seasonNumber, episodeNumber: episode.episodeNumber, title: episode.title),
+                episodeCardTitle(episodeNumber: episode.episodeNumber, title: episode.title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: PrairieColors.ink, fontSize: 13),

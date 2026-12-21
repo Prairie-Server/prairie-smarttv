@@ -9,16 +9,12 @@ void main() {
     expect(resolutionLabel('1080p'), 'HD');
   });
 
-  test('episode codes are zero-padded', () {
-    expect(episodeCode(1, 2), 'S01E02');
-    expect(episodeCode(12, 104), 'S12E104');
-    expect(episodeCode(null, 2), isNull);
-  });
-
-  test('episode card caption reads "S01E02 · Title"', () {
-    expect(episodeCardTitle(seasonNumber: 1, episodeNumber: 2, title: 'Pilot'), 'S01E02 · Pilot');
-    expect(episodeCardTitle(seasonNumber: 1, episodeNumber: 2, title: ' '), 'S01E02');
+  test('episode card caption reads "2. Title"', () {
+    expect(episodeCardTitle(episodeNumber: 2, title: 'Pilot'), '2. Pilot');
+    expect(episodeCardTitle(episodeNumber: 12, title: 'Episode 12'), 'Episode 12');
+    expect(episodeCardTitle(episodeNumber: 2, title: ' '), 'Episode 2');
     expect(episodeCardTitle(title: 'Pilot'), 'Pilot');
+    expect(episodeCardTitle(title: ''), 'Episode');
   });
 
   test('episode card meta line is air date and runtime', () {
