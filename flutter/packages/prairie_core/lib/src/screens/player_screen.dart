@@ -212,6 +212,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   PlaybackSkipSettings? _skip;
   /// Marker regions of the playing file, source time.
   List<MarkerRegion> _markers = const [];
+  /// Seek previews and the file they belong to; null until loaded.
+  TrickplayInfo? _trickplay;
+  int? _trickplayFileId;
   /// Episodes around this one; null for movies or until loaded.
   SeriesContext? _series;
   /// Markers already acted on (skipped, prompted and answered) this session.
@@ -296,6 +299,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (!mounted || watch == null) return;
     final markers = selectFileVersion(watch, widget.launch.fileId)?.markers ?? const <MarkerRegion>[];
     setState(() => _markers = markers);
+    unawaited(_loadTrickplay(client, session, contentId, watch));
     final seriesId = watch.seriesId;
     if (seriesId != null && seriesId.isNotEmpty) _seriesId = seriesId;
     final season = watch.seasonNumber;
@@ -403,6 +407,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     });
   }
 
+  /// Seek previews of the playing file. Without them the bubble shows the
+  /// time only.
+  Future<void> _loadTrickplay(ApiClient client, PrairieSession session, String contentId, WatchDetail watch) async {
+    final fileId = _playbackSession?.mediaFileId ?? widget.launch.fileId;
+    if (selectFileVersion(watch, fileId)?.trickplayAvailable != true) return;
+    try {
+      final trickplay = await fetchWatchTrickplay(client, session, contentId, fileId);
+      if (!mounted) return;
+      setState(() {
+        _trickplay = trickplay;
+        _trickplayFileId = fileId;
+      });
+    } catch (e) {
+      debugPrint('prairie.player_screen: seek previews unavailable: $e');
+    }
+  }
+
   void _showSeekPreview(Duration time) {
     _seekPreviewHideTimer?.cancel();
     _seekPreviewTime = time;
@@ -413,9 +434,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   TrickplayInfo? get _activeTrickplay {
+    final fileId = _playbackSession?.mediaFileId ?? widget.launch.fileId;
+    if (_trickplay != null && _trickplayFileId == fileId) return _trickplay;
     final watch = widget.launch.watch;
     if (watch == null) return null;
-    final fileId = _playbackSession?.mediaFileId ?? widget.launch.fileId;
     return selectFileVersion(watch, fileId)?.trickplay ??
         (watch.versions.isNotEmpty ? watch.versions.first.trickplay : null);
   }

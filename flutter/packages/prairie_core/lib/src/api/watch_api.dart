@@ -2,6 +2,7 @@ import 'package:prairie_core/src/lib/language_labels.dart';
 
 import '../models/auth.dart';
 import '../models/watch_detail.dart';
+import '../player/trickplay.dart';
 import 'api_client.dart';
 
 /// v2 `getWatchState`. [fileId] selects the version whose markers the server
@@ -19,6 +20,22 @@ Future<WatchDetail> fetchWatchDetail(ApiClient client, PrairieSession session, S
     '/api/v2/watch/${Uri.encodeComponent(contentId)}$query',
   );
   return WatchDetail.fromJson(json);
+}
+
+/// v2 `getWatchTrickplay`: the seek preview sheets of one file. The sheet URLs
+/// carry their own authorization, so they never need the session token.
+Future<TrickplayInfo> fetchWatchTrickplay(ApiClient client, PrairieSession session, String contentId, int fileId) async {
+  final json = await client.request<Map<String, dynamic>>(
+    ApiClientOptions(
+      serverUrl: session.serverUrl,
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      profileId: session.profileId,
+      profileToken: session.profileToken,
+    ),
+    '/api/v2/watch/${Uri.encodeComponent(contentId)}/trickplay?file_id=$fileId',
+  );
+  return TrickplayInfo.fromWatchTrickplay(json);
 }
 
 /// Picks a playable file_id from watch detail (preferred -> last -> first

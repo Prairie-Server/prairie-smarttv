@@ -134,6 +134,7 @@ class FileVersion {
     this.audioTracks = const [],
     this.subtitleTracks = const [],
     this.trickplay,
+    this.trickplayAvailable = false,
     this.markers = const [],
     this.effectiveAudioTrackIndex,
   });
@@ -148,6 +149,9 @@ class FileVersion {
   final List<AudioTrackInfo> audioTracks;
   final List<SubtitleTrackInfo> subtitleTracks;
   final TrickplayInfo? trickplay;
+
+  /// v2: seek previews exist; read them with `fetchWatchTrickplay`.
+  final bool trickplayAvailable;
 
   /// Intro/credits/recap/preview occurrences for this file, source time.
   /// The server only fills these for the file the watch read selected.
@@ -169,6 +173,7 @@ class FileVersion {
     audioTracks: (json['audio_tracks'] as List<dynamic>? ?? []).map((j) => AudioTrackInfo.fromJson(j as Map<String, dynamic>)).toList(),
     subtitleTracks: (json['subtitle_tracks'] as List<dynamic>? ?? []).map((j) => SubtitleTrackInfo.fromJson(j as Map<String, dynamic>)).toList(),
     trickplay: json['trickplay'] != null ? TrickplayInfo.fromJson(json['trickplay'] as Map<String, dynamic>) : null,
+    trickplayAvailable: json['trickplay_available'] as bool? ?? false,
     markers: parseMarkerRegions(json),
     effectiveAudioTrackIndex: (json['effective_audio_track_index'] as num?)?.toInt(),
   );

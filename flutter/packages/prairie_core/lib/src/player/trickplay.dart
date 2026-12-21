@@ -42,6 +42,19 @@ class TrickplayInfo {
         .map((j) => TrickplaySheet.fromJson(j as Map<String, dynamic>))
         .toList(),
   );
+
+  /// v2 `WatchTrickplay`, read on its own rather than inside the version.
+  factory TrickplayInfo.fromWatchTrickplay(Map<String, dynamic> json) => TrickplayInfo(
+    intervalSeconds: ((json['interval_ms'] as num?)?.toDouble() ?? 0) / 1000,
+    width: (json['thumbnail_width'] as num?)?.toInt() ?? 0,
+    height: (json['thumbnail_height'] as num?)?.toInt() ?? 0,
+    tileColumns: (json['tile_columns'] as num?)?.toInt() ?? 0,
+    tileRows: (json['tile_rows'] as num?)?.toInt() ?? 0,
+    thumbnailCount: (json['thumbnail_count'] as num?)?.toInt() ?? 0,
+    sheets: (json['sheets'] as List<dynamic>? ?? [])
+        .map((j) => TrickplaySheet.fromJson(j as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 /// Resolved sprite crop for a media time — matches web SeekBar percentage math.

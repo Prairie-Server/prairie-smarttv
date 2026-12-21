@@ -68,6 +68,29 @@ void main() {
       expect(tile?.backgroundPositionY, closeTo((4 / 9) * 100, 1e-9));
     });
 
+    test('parses v2 WatchTrickplay, with fractional intervals', () {
+      final info = TrickplayInfo.fromWatchTrickplay({
+        'file_id': '42',
+        'interval_ms': 2500,
+        'thumbnail_width': 300,
+        'thumbnail_height': 126,
+        'tile_columns': 10,
+        'tile_rows': 10,
+        'thumbnail_count': 250,
+        'sheets': [
+          {'index': 0, 'url': '/s0.jpg'},
+          {'index': 1, 'url': '/s1.jpg'},
+        ],
+        'expires_at': '2026-01-02T03:04:05.000Z',
+      });
+      final tile = resolveTrickplayTile(info, 257.6);
+      expect(tile?.url, '/s1.jpg');
+      expect(tile?.width, 300);
+      expect(tile?.height, 126);
+      expect(tile?.col, 3);
+      expect(tile?.row, 0);
+    });
+
     test('parses trickplay from watch JSON', () {
       final info = TrickplayInfo.fromJson({
         'interval_seconds': 10,
