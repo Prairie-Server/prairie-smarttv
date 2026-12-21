@@ -784,7 +784,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 280, mainAxisExtent: 200, crossAxisSpacing: 14, mainAxisSpacing: 14),
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 280, mainAxisExtent: 256, crossAxisSpacing: 14, mainAxisSpacing: 14),
                       itemCount: _episodes.length,
                       itemBuilder: (context, index) {
                         final episode = _episodes[index];
@@ -1522,6 +1522,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
     final episode = widget.episode;
     final still = episode.stillUrl ?? episode.posterUrl;
     final meta = episodeCardMeta(airDate: episode.airDate, runtimeMinutes: episode.runtime);
+    final overview = episode.overview?.trim() ?? '';
     return InkWell(
       focusNode: widget.focusNode,
       onTap: widget.onTap,
@@ -1554,7 +1555,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                 ),
               ),
               const SizedBox(height: 6),
-              // "2. Title" over air date and runtime.
+              // "2. Title" over air date and runtime, then the description.
               Text(
                 episodeCardTitle(episodeNumber: episode.episodeNumber, title: episode.title),
                 maxLines: 1,
@@ -1563,6 +1564,15 @@ class _EpisodeCardState extends State<_EpisodeCard> {
               ),
               if (meta != null)
                 Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: PrairieColors.muted, fontSize: 12)),
+              if (overview.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  overview,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: PrairieColors.muted, fontSize: 12, height: 1.35),
+                ),
+              ],
             ],
           ),
         ),
