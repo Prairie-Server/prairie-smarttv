@@ -95,6 +95,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   /// Once the viewer moves focus/scroll themselves, stop re-pinning to Play.
   bool _userMovedFocus = false;
   bool _pinScheduled = false;
+  bool _pinPlayEnabled = false;
   bool _pinning = false;
   /// Lower rails stay unfocusable until the hero actions have been focused once,
   /// so async "More like this" mounts can't steal the initial focus.
@@ -141,6 +142,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   /// view — after which D-pad up can't escape the horizontal rail.
   void _pinToHeroActions({required bool playEnabled}) {
     if (_userMovedFocus || !mounted) return;
+    // The latest answer wins when several loads finish within one frame.
+    _pinPlayEnabled = playEnabled;
     if (_pinScheduled) return;
     _pinScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -150,8 +153,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(0);
       }
-      _playFocus.skipTraversal = !playEnabled;
-      final target = playEnabled ? _playFocus : _backFocus;
+      _playFocus.skipTraversal = !_pinPlayEnabled;
+      final target = _pinPlayEnabled ? _playFocus : _backFocus;
       target.requestFocus();
       _pinning = false;
       if (!_heroPinned && mounted) {
@@ -248,7 +251,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _userMovedFocus || _restoreEpisodeId == null) return;
       final target = _restoredEpisodeFocus.context;
-      if (!_heroPinned || target == null) {
+      // Pinned this very frame: the grid only takes focus from the next one.
+      if (!_heroPinned || target == null || !_restoredEpisodeFocus.canRequestFocus) {
         if (tries > 0) {
           _focusRestoredEpisode(tries - 1);
           WidgetsBinding.instance.scheduleFrame();
