@@ -37,6 +37,11 @@ double seekPreviewLeft(double barWidth, double bubbleWidth, double fraction, dou
 
 /// How long the seek bar waits after the last Left/Right before seeking.
 const _scrubCommitDelay = Duration(milliseconds: 400);
+
+/// The same wait while the key is still down: long enough for a remote's
+/// first key repeat, so a hold isn't cut short by a seek. It still ends on
+/// its own for a remote that never reports the release.
+const _scrubHeldCommitDelay = Duration(seconds: 1);
 /// HLS remux/transcode sessions that stop advancing for this long after play
 /// started are treated as a dead encode (ffmpeg exit) rather than forever-buffer.
 const _hlsStallTimeout = Duration(seconds: 20);
@@ -519,6 +524,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       if (!horizontal) return KeyEventResult.ignored;
       // Releasing ends the hold, so the next press starts at the small step.
       _scrubHeldSince = null;
+      if (_scrubTarget != null) _scheduleScrubCommit(_scrubCommitDelay);
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -551,8 +557,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (duration != null && duration > Duration.zero && next > duration) next = duration;
     _showSeekPreview(next);
     setState(() => _scrubTarget = next);
+    _scheduleScrubCommit(_scrubHeldCommitDelay);
+  }
+
+  void _scheduleScrubCommit(Duration delay) {
     _scrubCommitTimer?.cancel();
-    _scrubCommitTimer = Timer(_scrubCommitDelay, _commitScrub);
+    _scrubCommitTimer = Timer(delay, _commitScrub);
   }
 
   void _commitScrub() {

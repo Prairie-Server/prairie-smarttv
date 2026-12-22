@@ -402,12 +402,18 @@ Map<String, dynamic> trackIdentitiesV3(Map<String, dynamic> selected) {
   return {'audio': ?audio, 'subtitle': ?subtitle};
 }
 
-ApiClientOptions _sessionOptions(PrairieSession session) => ApiClientOptions(
+/// How long a start or replan may take. The server answers only once its
+/// encoder has produced output, which it allows 30 s on top of planning, so
+/// the default 30 s would give up on a slow title that is about to play.
+const _streamStartTimeout = Duration(seconds: 90);
+
+ApiClientOptions _sessionOptions(PrairieSession session, {Duration timeout = const Duration(seconds: 30)}) => ApiClientOptions(
   serverUrl: session.serverUrl,
   accessToken: session.accessToken,
   refreshToken: session.refreshToken,
   profileId: session.profileId,
   profileToken: session.profileToken,
+  timeout: timeout,
 );
 
 /// Whether a failed playback request is worth retrying with the identical
@@ -561,7 +567,12 @@ Future<PlaybackSessionResponse> startPlayback(
     cancelToken: cancelToken,
   );
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> payload) => _retryTransient(
-    () => client.request<Map<String, dynamic>>(_sessionOptions(session), path, method: 'POST', body: payload),
+    () => client.request<Map<String, dynamic>>(
+      _sessionOptions(session, timeout: _streamStartTimeout),
+      path,
+      method: 'POST',
+      body: payload,
+    ),
     budget: _startRetryBudget,
     cancelToken: cancelToken,
   );
@@ -677,7 +688,8 @@ Future<PlaybackSessionResponse> _replanPlayback(ApiClient client, PrairieSession
     failure: failure,
   );
   final json = await client.request<Map<String, dynamic>>(
-    _sessionOptions(session), '/api/v2/playback/${Uri.encodeComponent(current.sessionId)}/replan',
+    _sessionOptions(session, timeout: _streamStartTimeout),
+    '/api/v2/playback/${Uri.encodeComponent(current.sessionId)}/replan',
     method: 'POST', body: body,
   );
   final parsed = PlaybackSessionResponse.fromJson(json);
