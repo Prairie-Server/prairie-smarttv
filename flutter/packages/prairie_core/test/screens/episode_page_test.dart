@@ -6,7 +6,6 @@ import 'package:flutter/material.dart' hide Route;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prairie_core/prairie_core.dart';
-import 'package:prairie_core/src/screens/item_detail_screen.dart';
 
 import '../api/fake_http_adapter.dart';
 import '../test_shared_preferences.dart';
