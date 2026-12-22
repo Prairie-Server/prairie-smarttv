@@ -225,18 +225,15 @@ class BoxSetRoute extends Route {
   BoxSetRoute withRestore(String contentId) => BoxSetRoute(boxSet: boxSet, back: back, restoreContentId: contentId);
 }
 
-/// The Requests hub: the viewer's requests, then the server's Discover
-/// rows. Opened from the profile menu.
+/// The Discover tab: the viewer's requests, then the server's Discover rows.
 class RequestsRoute extends Route {
-  const RequestsRoute({required this.back, this.restoreKey});
-
-  final Route back;
+  const RequestsRoute({this.restoreKey});
 
   /// When returning from a title or a row, focus the card (a
   /// [RequestTitle.key]) or the row's See all card (`row:` plus its key).
   final String? restoreKey;
 
-  RequestsRoute withRestore(String key) => RequestsRoute(back: back, restoreKey: key);
+  RequestsRoute withRestore(String key) => RequestsRoute(restoreKey: key);
 }
 
 /// A Discover row's See all page, paged from
@@ -371,6 +368,7 @@ ShellTab? shellTabFor(Route route) => switch (route) {
   LiveTvRoute() => ShellTab.livetv,
   CalendarRoute() => ShellTab.calendar,
   ForYouRoute() => ShellTab.forYou,
+  RequestsRoute() => ShellTab.requests,
   _ => null,
 };
 
@@ -383,6 +381,7 @@ Route routeForShellTab(ShellTab tab) => switch (tab) {
   ShellTab.music => const LibrariesRoute(type: LibraryTabType.music),
   ShellTab.audiobooks => const LibrariesRoute(type: LibraryTabType.audiobooks),
   ShellTab.forYou => const ForYouRoute(),
+  ShellTab.requests => const RequestsRoute(),
   ShellTab.calendar => const CalendarRoute(),
   ShellTab.livetv => const LiveTvRoute(),
 };

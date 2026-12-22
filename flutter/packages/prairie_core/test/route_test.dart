@@ -114,7 +114,19 @@ void main() {
       expect(visibleShellTabs(libraries: const [], liveTv: false, active: ShellTab.livetv), contains(ShellTab.livetv));
     });
 
-    test('has no Libraries, Collections or Requests tab', () {
+    test('adds Discover after For You while the server takes requests', () {
+      expect(visibleShellTabs(libraries: const [], liveTv: true, requests: true), [
+        ShellTab.search,
+        ShellTab.home,
+        ShellTab.forYou,
+        ShellTab.requests,
+        ShellTab.calendar,
+        ShellTab.livetv,
+      ]);
+      expect(visibleShellTabs(libraries: const [], liveTv: false, active: ShellTab.requests), contains(ShellTab.requests));
+    });
+
+    test('has no Libraries or Collections tab', () {
       final names = visibleShellTabs(libraries: const [movies], liveTv: true).map((t) => t.name);
       expect(names, isNot(contains('libraries')));
       expect(names, isNot(contains('collections')));
