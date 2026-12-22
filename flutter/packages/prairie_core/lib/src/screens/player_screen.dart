@@ -1976,7 +1976,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             initialSubtitleLanguage: _subtitlePick ?? widget.launch.initialSubtitleLanguage,
             sleepDeadline: _sleepDeadline,
           ),
-          back: widget.back,
+          back: backAfterEpisodeChange(
+            widget.back,
+            from: widget.launch.contentId,
+            to: episode.contentId,
+            season: watch.seasonNumber,
+          ),
         ),
       );
     } catch (e, stack) {

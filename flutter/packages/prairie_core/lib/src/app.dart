@@ -145,12 +145,14 @@ class AppRoot extends ConsumerWidget {
       LiveTvPlayerRoute(:final channel, :final back) => LiveTvPlayerScreen(channel: channel, back: back),
       // Keyed by title: a More like this pick, or Back to the title a chain
       // started from, loads that title instead of keeping the last one.
-      DetailRoute(:final contentId, :final seed, :final back, :final fromMoreLikeThis) => ItemDetailScreen(
-        key: ValueKey(contentId),
-        contentId: contentId,
-        seed: seed,
-        back: back,
-        fromMoreLikeThis: fromMoreLikeThis,
+      final DetailRoute page => ItemDetailScreen(
+        key: ValueKey(page.contentId),
+        contentId: page.contentId,
+        seed: page.seed,
+        back: page.back,
+        fromMoreLikeThis: page.fromMoreLikeThis,
+        season: page.season,
+        restoreEpisodeId: page.restoreEpisodeId,
       ),
       final CatalogPageRoute page => CatalogPageScreen(route: page),
       final BoxSetRoute page => BoxSetScreen(key: ValueKey('${page.boxSet.libraryId}:${page.boxSet.id}'), route: page),

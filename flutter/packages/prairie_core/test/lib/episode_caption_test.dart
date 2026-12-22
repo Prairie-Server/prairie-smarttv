@@ -1,7 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prairie_core/prairie_core.dart';
 import 'package:prairie_core/src/lib/detail_metadata.dart';
 
 void main() {
+  test('an episode page names its series and number', () {
+    ItemDetail detail(Map<String, dynamic> extra) =>
+        ItemDetail.fromJson({'content_id': 'a', 'type': 'episode', 'title': 'Pilot', ...extra});
+    expect(
+      detailSourcesLine(detail({'series_title': 'Percy Jackson', 'season_number': 1, 'episode_number': 3})),
+      'Percy Jackson · S1 · E3',
+    );
+    expect(detailSourcesLine(detail({})), 'Episode');
+    expect(
+      detailSourcesLine(detail({'type': 'movie', 'genres': ['Drama', 'Thriller', 'Crime']})),
+      'Movie · Drama · Thriller',
+    );
+  });
+
   test('resolution badges cover 8K', () {
     expect(resolutionLabel('4320p'), '8K');
     expect(resolutionLabel('8K'), '8K');

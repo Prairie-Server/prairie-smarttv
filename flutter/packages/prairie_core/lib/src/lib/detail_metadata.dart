@@ -34,6 +34,20 @@ String typeLabel(String? type) {
   }
 }
 
+/// The amber line over a detail page's title: "Movie · Drama · Thriller", or
+/// for an episode its series and number: "Percy Jackson · S1 · E3".
+String detailSourcesLine(ItemDetail detail) {
+  final series = detail.seriesTitle?.trim() ?? '';
+  if (detail.item.type.toLowerCase() == 'episode' && series.isNotEmpty) {
+    return [
+      series,
+      if (detail.seasonNumber != null) 'S${detail.seasonNumber}',
+      if (detail.episodeNumber != null) 'E${detail.episodeNumber}',
+    ].join(' · ');
+  }
+  return [typeLabel(detail.item.type), ...?detail.item.genres?.take(2)].join(' · ');
+}
+
 bool isSeriesType(String? type) {
   if (type == null) return false;
   final t = type.toLowerCase();

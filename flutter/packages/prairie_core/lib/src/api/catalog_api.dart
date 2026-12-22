@@ -303,6 +303,7 @@ class ItemDetail {
     this.seasonCount,
     this.episodeCount,
     this.seriesId,
+    this.seriesTitle,
     this.seasonNumber,
     this.episodeNumber,
     this.userData,
@@ -330,6 +331,7 @@ class ItemDetail {
   final int? seasonCount;
   final int? episodeCount;
   final String? seriesId;
+  final String? seriesTitle;
   final int? seasonNumber;
   final int? episodeNumber;
   final WatchUserData? userData;
@@ -364,6 +366,7 @@ class ItemDetail {
     seasonCount: json['season_count'] as int?,
     episodeCount: json['episode_count'] as int?,
     seriesId: json['series_id'] as String?,
+    seriesTitle: json['series_title'] as String?,
     seasonNumber: json['season_number'] as int?,
     episodeNumber: json['episode_number'] as int?,
     userData: json['user_data'] != null ? WatchUserData.fromJson(json['user_data'] as Map<String, dynamic>) : null,

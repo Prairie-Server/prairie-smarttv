@@ -13,7 +13,15 @@ import 'package:prairie_core/src/widgets/trailer_card.dart';
 /// cover the same concern natively, so there's no JS-main-thread decode
 /// contention to design around here.
 class ItemDetailScreen extends ConsumerStatefulWidget {
-  const ItemDetailScreen({super.key, required this.contentId, this.seed, required this.back, this.fromMoreLikeThis = false});
+  const ItemDetailScreen({
+    super.key,
+    required this.contentId,
+    this.seed,
+    required this.back,
+    this.fromMoreLikeThis = false,
+    this.season,
+    this.restoreEpisodeId,
+  });
 
   final String contentId;
   final CatalogItem? seed;
@@ -21,6 +29,11 @@ class ItemDetailScreen extends ConsumerStatefulWidget {
 
   /// Opened from another title's More like this rail; see [moreLikeThisRoute].
   final bool fromMoreLikeThis;
+
+  /// The season a series page opens on, and the episode to focus there; see
+  /// [DetailRoute.season] and [DetailRoute.restoreEpisodeId].
+  final int? season;
+  final String? restoreEpisodeId;
 
   @override
   ConsumerState<ItemDetailScreen> createState() => _ItemDetailScreenState();
@@ -75,6 +88,10 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   /// this bypasses that search rather than trusting it (same problem class
   /// as MediaRow's escapeUpFocusNode, just the opposite direction).
   final _firstEpisodeFocus = FocusNode(debugLabel: 'detail-first-episode');
+  /// The episode whose page the viewer just came back from.
+  final _restoredEpisodeFocus = FocusNode(debugLabel: 'detail-restored-episode');
+  /// Null once focused, or once the viewer picked another season.
+  late String? _restoreEpisodeId = widget.restoreEpisodeId;
   /// Once the viewer moves focus/scroll themselves, stop re-pinning to Play.
   bool _userMovedFocus = false;
   bool _pinScheduled = false;
@@ -106,6 +123,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     _playFocus.dispose();
     _backFocus.dispose();
     _firstEpisodeFocus.dispose();
+    _restoredEpisodeFocus.dispose();
     super.dispose();
   }
 
@@ -196,7 +214,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
       if (!mounted || seasons.isEmpty) return;
       setState(() => _seasons = seasons);
       _pinToHeroActions(playEnabled: false);
-      _selectSeason(seasons.first.seasonNumber);
+      final wanted = seasons.any((s) => s.seasonNumber == widget.season) ? widget.season : null;
+      _selectSeason(wanted ?? seasons.first.seasonNumber);
     } catch (_) {
       // Seasons are optional — a movie or a server without the endpoint
       // must not block the rest of the page.
@@ -215,11 +234,31 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
       final nextUp = pickNextUpEpisode(episodes);
       _pinToHeroActions(playEnabled: nextUp != null);
       if (nextUp != null) _loadPlaybackOptionsFor(nextUp.contentId);
+      if (episodes.any((e) => e.contentId == _restoreEpisodeId)) _focusRestoredEpisode();
     } catch (_) {
       // Ignore — episode grid just stays empty for this season.
     } finally {
       if (mounted) setState(() => _episodesLoading = false);
     }
+  }
+
+  /// Focuses the episode the viewer came back from, once the hero has been
+  /// pinned (the grid can't take focus before) and the grid is on screen.
+  void _focusRestoredEpisode([int tries = 10]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _userMovedFocus || _restoreEpisodeId == null) return;
+      final target = _restoredEpisodeFocus.context;
+      if (!_heroPinned || target == null) {
+        if (tries > 0) {
+          _focusRestoredEpisode(tries - 1);
+          WidgetsBinding.instance.scheduleFrame();
+        }
+        return;
+      }
+      _userMovedFocus = true;
+      _restoredEpisodeFocus.requestFocus();
+      Scrollable.ensureVisible(target, alignment: 0.5);
+    });
   }
 
   /// Pre-fetches watch detail (audio/subtitle track lists) for whichever
@@ -254,7 +293,25 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     seed: widget.seed,
     back: widget.back,
     fromMoreLikeThis: widget.fromMoreLikeThis,
+    season: _seasonNumber ?? widget.season,
   );
+
+  /// An episode opens its own page: Resume, Start Over, audio and subtitles.
+  void _openEpisode(EpisodeSummary episode) {
+    ref.read(routeProvider.notifier).go(
+      DetailRoute(
+        contentId: episode.contentId,
+        back: DetailRoute(
+          contentId: widget.contentId,
+          seed: widget.seed,
+          back: widget.back,
+          fromMoreLikeThis: widget.fromMoreLikeThis,
+          season: _seasonNumber,
+          restoreEpisodeId: episode.contentId,
+        ),
+      ),
+    );
+  }
 
   void _openSimilar(CatalogItem item) {
     final next = moreLikeThisRoute(_selfRoute, item);
@@ -762,7 +819,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                         return KeyEventResult.ignored;
                       }
                       if (_episodes.isEmpty) return KeyEventResult.ignored;
-                      _firstEpisodeFocus.requestFocus();
+                      final first = _episodes.first.contentId == _restoreEpisodeId ? _restoredEpisodeFocus : _firstEpisodeFocus;
+                      first.requestFocus();
                       return KeyEventResult.handled;
                     },
                     child: Wrap(
@@ -772,7 +830,10 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                           _SeasonChip(
                             label: season.title ?? 'Season ${season.seasonNumber}',
                             selected: _seasonNumber == season.seasonNumber,
-                            onTap: () => _selectSeason(season.seasonNumber),
+                            onTap: () {
+                              _restoreEpisodeId = null;
+                              _selectSeason(season.seasonNumber);
+                            },
                           ),
                       ],
                     ),
@@ -796,8 +857,10 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                         return _EpisodeCard(
                           episode: episode,
                           serverUrl: session.serverUrl,
-                          focusNode: index == 0 ? _firstEpisodeFocus : null,
-                          onTap: () => _play(episode.contentId, episode.title),
+                          focusNode: episode.contentId == _restoreEpisodeId
+                              ? _restoredEpisodeFocus
+                              : (index == 0 ? _firstEpisodeFocus : null),
+                          onTap: () => _openEpisode(episode),
                         );
                       },
                     ),
@@ -989,10 +1052,6 @@ class _Hero extends StatelessWidget {
     final facts = isSeries ? seriesFactTokens(detail, seasonCount: seasonCount) : movieFactTokens(detail);
     final directed = crewLine(detail);
     final starring = starringText(detail);
-    final sources = [
-      typeLabel(detail.item.type),
-      ...?detail.item.genres?.take(2),
-    ];
     // Size the hero to its content so ListView doesn't scroll through a tall
     // empty region past the Play row. Backdrop fills via Positioned.
     return Stack(
@@ -1089,7 +1148,7 @@ class _Hero extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              sources.join(' · '),
+                              detailSourcesLine(detail),
                               style: const TextStyle(color: PrairieColors.amber, fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 6),
