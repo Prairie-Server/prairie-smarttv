@@ -784,7 +784,12 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 280, mainAxisExtent: 256, crossAxisSpacing: 14, mainAxisSpacing: 14),
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 280,
+                        mainAxisExtent: episodeCardHeight(MediaQuery.textScalerOf(context).scale(12) / 12),
+                        crossAxisSpacing: 14,
+                        mainAxisSpacing: 14,
+                      ),
                       itemCount: _episodes.length,
                       itemBuilder: (context, index) {
                         final episode = _episodes[index];
@@ -1566,11 +1571,14 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                 Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: PrairieColors.muted, fontSize: 12)),
               if (overview.isNotEmpty) ...[
                 const SizedBox(height: 4),
-                Text(
-                  overview,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: PrairieColors.muted, fontSize: 12, height: 1.35),
+                // Gives way first if the text still runs out of room.
+                Flexible(
+                  child: Text(
+                    overview,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: PrairieColors.muted, fontSize: 12, height: 1.35),
+                  ),
                 ),
               ],
             ],

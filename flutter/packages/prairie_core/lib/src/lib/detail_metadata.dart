@@ -103,6 +103,10 @@ String? episodeCardMeta({String? airDate, int? runtimeMinutes}) {
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
+/// Height of an episode card's grid cell: the still image, then up to five
+/// lines of text, which take more room when the viewer enlarges text.
+double episodeCardHeight(double textScale) => 158 + 98 * (textScale < 1 ? 1.0 : textScale);
+
 /// Mirrors `crewLine`.
 String? crewLine(ItemDetail detail) {
   final directors = detail.crew

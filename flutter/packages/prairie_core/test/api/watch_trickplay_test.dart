@@ -37,4 +37,25 @@ void main() {
     expect(FileVersion.fromJson({'file_id': '42', 'trickplay_available': true}).trickplayAvailable, isTrue);
     expect(FileVersion.fromJson({'file_id': '42'}).trickplayAvailable, isFalse);
   });
+
+  test('trickplayForFile never borrows previews for a listed file', () {
+    const sheets = TrickplayInfo(
+      intervalSeconds: 10,
+      width: 320,
+      height: 180,
+      tileColumns: 10,
+      tileRows: 10,
+      thumbnailCount: 225,
+    );
+    const watch = WatchDetail(
+      contentId: 'movie:a',
+      type: 'movie',
+      title: 'A',
+      versions: [FileVersion(fileId: 1, trickplay: sheets), FileVersion(fileId: 2)],
+    );
+    expect(trickplayForFile(watch, 1), same(sheets));
+    expect(trickplayForFile(watch, 2), isNull);
+    expect(trickplayForFile(watch, 9), same(sheets));
+    expect(trickplayForFile(const WatchDetail(contentId: 'x', type: 'movie', title: 'X'), 1), isNull);
+  });
 }

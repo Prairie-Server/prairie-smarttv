@@ -438,8 +438,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (_trickplay != null && _trickplayFileId == fileId) return _trickplay;
     final watch = widget.launch.watch;
     if (watch == null) return null;
-    return selectFileVersion(watch, fileId)?.trickplay ??
-        (watch.versions.isNotEmpty ? watch.versions.first.trickplay : null);
+    return trickplayForFile(watch, fileId);
   }
 
   void _showControls({bool focusPlay = false}) {

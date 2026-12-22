@@ -23,4 +23,10 @@ void main() {
     expect(episodeCardMeta(airDate: '2024-03-04'), 'Mar 4, 2024');
     expect(episodeCardMeta(), isNull);
   });
+
+  test('episode card grows with enlarged text and never shrinks', () {
+    expect(episodeCardHeight(1), 256);
+    expect(episodeCardHeight(1.5), 305);
+    expect(episodeCardHeight(0.8), 256);
+  });
 }

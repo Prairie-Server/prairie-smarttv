@@ -74,6 +74,15 @@ String formatAudioLabel(AudioTrackInfo track, int index) {
   return parts.isNotEmpty ? parts.join(' · ') : 'Audio ${index + 1}';
 }
 
+/// The seek preview sheets that came with [watch] for the playing file. Another
+/// version's sheets are only used when the file isn't listed at all: a listed
+/// file without previews has none, rather than showing the wrong pictures.
+TrickplayInfo? trickplayForFile(WatchDetail watch, int fileId) {
+  final version = selectFileVersion(watch, fileId);
+  if (version != null) return version.trickplay;
+  return watch.versions.isNotEmpty ? watch.versions.first.trickplay : null;
+}
+
 /// Formats a subtitle track for pickers. Prefers a human language name over
 /// raw titles like `SDH` or codec identifiers like `HDMV_PGS_SUBTITLE`.
 ///
