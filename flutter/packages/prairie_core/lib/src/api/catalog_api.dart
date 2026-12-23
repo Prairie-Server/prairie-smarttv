@@ -37,6 +37,16 @@ CatalogItem catalogItemFromJson(Map<String, dynamic> json) => CatalogItem(
   userState: json['user_state'] != null ? MediaItemUserState.fromJson(json['user_state'] as Map<String, dynamic>) : null,
 );
 
+/// Whether a title's or library's [type] is ebooks. A TV app has no reader,
+/// so they aren't listed anywhere; audiobooks are.
+bool isEbookType(String type) => const {'ebook', 'ebooks'}.contains(type.trim().toLowerCase());
+
+/// A JSON list of title cards, without ebooks.
+List<CatalogItem> catalogItemsFromJson(Object? items) => [
+  for (final item in items as List<dynamic>? ?? const [])
+    if (catalogItemFromJson(item as Map<String, dynamic>) case final card when !isEbookType(card.type)) card,
+];
+
 /// Mirrors `CatalogQuery` from src/api/catalog.ts.
 class CatalogQuery {
   const CatalogQuery({
@@ -63,16 +73,34 @@ class CatalogQuery {
   final String? sort;
   final String? order;
 
+  /// The same query from [sent] titles further on.
+  CatalogQuery _after(int sent, String? cursor) => CatalogQuery(
+    libraryId: libraryId,
+    type: type,
+    q: q,
+    source: source,
+    collectionId: collectionId,
+    offset: (offset ?? 0) + sent,
+    limit: limit,
+    snapshot: cursor ?? snapshot,
+    sort: sort,
+    order: order,
+  );
+
 }
 
 /// Mirrors `CatalogResponse` from src/api/catalog.ts.
 class CatalogResponse {
-  const CatalogResponse({this.total, this.hasMore, this.snapshot, required this.items});
+  const CatalogResponse({this.total, this.hasMore, this.snapshot, required this.items, required this.read});
 
   final int? total;
   final bool? hasMore;
   final String? snapshot;
   final List<CatalogItem> items;
+
+  /// How many titles the server sent, hidden ones too: the next page's
+  /// offset starts after them.
+  final int read;
 }
 
 /// Mirrors `fetchCatalog`. Response caching (`cachedRequest`) isn't ported.
@@ -98,14 +126,22 @@ Future<CatalogResponse> fetchCatalog(ApiClient client, PrairieSession session, [
     body: body,
   );
   final page = json['page'] as Map<String, dynamic>?;
-  return CatalogResponse(
-    total: json['total'] as int?,
-    hasMore: page?['has_more'] as bool?,
-    snapshot: json['window_cursor'] as String?,
-    items: (json['items'] as List<dynamic>? ?? [])
-        .map((j) => catalogItemFromJson(j as Map<String, dynamic>))
-        .toList(),
-  );
+  final items = catalogItemsFromJson(json['items']);
+  final sent = (json['items'] as List<dynamic>? ?? []).length;
+  final hasMore = page?['has_more'] as bool?;
+  final snapshot = json['window_cursor'] as String?;
+  // Everything on this page was hidden: read on.
+  if (items.isEmpty && sent > 0 && hasMore == true) {
+    final next = await fetchCatalog(client, session, query._after(sent, snapshot));
+    return CatalogResponse(
+      total: next.total,
+      hasMore: next.hasMore,
+      snapshot: next.snapshot ?? snapshot,
+      items: next.items,
+      read: sent + next.read,
+    );
+  }
+  return CatalogResponse(total: json['total'] as int?, hasMore: hasMore, snapshot: snapshot, items: items, read: sent);
 }
 
 /// One page of a catalog source read: its cards and the cursor for the next
@@ -142,12 +178,21 @@ Future<CatalogSourcePage> fetchCatalogSourcePage(
   final json = await client.request<Map<String, dynamic>>(_sessionOptions(session), '/api/v2/catalog?$query');
   final page = json['page'] as Map<String, dynamic>?;
   final next = page?['has_more'] == true ? page!['next_cursor'] as String? : null;
-  return CatalogSourcePage(
-    items: (json['items'] as List<dynamic>? ?? [])
-        .map((j) => catalogItemFromJson(j as Map<String, dynamic>))
-        .toList(),
-    nextCursor: next == null || next.isEmpty ? null : next,
-  );
+  final items = catalogItemsFromJson(json['items']);
+  final nextCursor = next == null || next.isEmpty ? null : next;
+  // Everything on this page was hidden: read on.
+  if (items.isEmpty && nextCursor != null && (json['items'] as List<dynamic>? ?? []).isNotEmpty) {
+    return fetchCatalogSourcePage(
+      client,
+      session,
+      source: source,
+      scope: scope,
+      sectionId: sectionId,
+      cursor: nextCursor,
+      limit: limit,
+    );
+  }
+  return CatalogSourcePage(items: items, nextCursor: nextCursor);
 }
 
 /// Mirrors `CastMember`/`CrewMember` from src/api/catalog.ts.

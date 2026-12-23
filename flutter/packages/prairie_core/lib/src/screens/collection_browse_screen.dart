@@ -30,6 +30,9 @@ class CollectionBrowseScreen extends ConsumerStatefulWidget {
 
 class _CollectionBrowseScreenState extends ConsumerState<CollectionBrowseScreen> {
   List<CatalogItem> _items = [];
+
+  /// How many titles the server has sent: where the next page starts.
+  int _read = 0;
   bool _hasMore = false;
   String? _snapshot;
   bool _loading = true;
@@ -83,6 +86,7 @@ class _CollectionBrowseScreenState extends ConsumerState<CollectionBrowseScreen>
       if (!mounted) return;
       setState(() {
         _items = page.items;
+        _read = page.read;
         _hasMore = page.hasMore ?? false;
         _snapshot = page.snapshot;
       });
@@ -118,7 +122,7 @@ class _CollectionBrowseScreenState extends ConsumerState<CollectionBrowseScreen>
           source: widget.libraryId != null ? 'library_collection' : 'user_collection',
           collectionId: widget.collectionId,
           libraryId: widget.libraryId,
-          offset: _items.length,
+          offset: _read,
           limit: 80,
           snapshot: _snapshot,
         ),
@@ -126,6 +130,7 @@ class _CollectionBrowseScreenState extends ConsumerState<CollectionBrowseScreen>
       if (!mounted) return;
       setState(() {
         _items = [..._items, ...page.items];
+        _read += page.read;
         _hasMore = page.hasMore ?? false;
         if (page.snapshot != null) _snapshot = page.snapshot;
       });

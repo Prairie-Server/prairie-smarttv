@@ -52,6 +52,14 @@ void main() {
     expect(libraries.map((l) => l.id), [3]);
   });
 
+  test('ebook libraries are left out, audiobook ones are not', () async {
+    final client = _clientWith(
+      (_) => jsonResponse('{"items":[{"id":"1","name":"eBooks","type":"ebook"},{"id":"2","name":"Audiobooks","type":"audiobook"}]}', 200),
+    );
+    final libraries = await fetchLibraries(client, _session);
+    expect(libraries.map((l) => l.id), [2]);
+  });
+
   test('similar items read the v2 items envelope', () async {
     final client = _clientWith(
       (_) => jsonResponse('{"items":[{"content_id":"c2","title":"Two","type":"movie","status":"available","genres":[],"keywords":[]}]}', 200),
