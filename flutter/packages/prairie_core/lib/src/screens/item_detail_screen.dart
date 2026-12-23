@@ -79,6 +79,10 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   CollectionCapabilities? _collectionCapabilities;
 
   final _watchCache = <String, WatchDetail>{};
+
+  /// Watch reads under way, so Play joins the page's own instead of asking
+  /// twice.
+  final _watchReads = <String, Future<WatchDetail>>{};
   final _scrollController = ScrollController();
   final _playFocus = FocusNode(debugLabel: 'detail-play');
   final _backFocus = FocusNode(debugLabel: 'detail-back');
@@ -180,6 +184,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
       _communityOverride = null;
       _communityGeneration++;
       _watchCache.clear();
+      _watchReads.clear();
       _userMovedFocus = false;
       _heroPinned = false;
     });
@@ -270,16 +275,13 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   /// can offer track pre-selection before the viewer presses Play.
   ///
   /// Always hits the real `/watch/{id}` endpoint rather than going through
-  /// [_resolveWatchDetail] — that method's cache-miss fast path builds a
-  /// synthetic `WatchDetail` straight from the already-loaded `ItemDetail`
-  /// for movies (`id == widget.contentId`), which carries no audio/subtitle
-  /// track data at all (`ItemVersion` never had it), so movies would always
-  /// show an empty Playback options panel while episodes (fetched by a
-  /// different id, so they take the real-fetch path) worked fine.
+  /// [_resolveWatchDetail] — that method's fallback builds a synthetic
+  /// `WatchDetail` from the already-loaded `ItemDetail`, which carries no
+  /// audio/subtitle track data at all (`ItemVersion` never had it), so the
+  /// Playback options panel would be empty.
   Future<void> _loadPlaybackOptionsFor(String contentId) async {
     try {
-      final watch = await fetchWatchDetail(ref.read(apiClientProvider), ref.read(sessionProvider)!, contentId);
-      _watchCache[contentId] = watch;
+      final watch = await _readWatch(contentId);
       if (!mounted) return;
       setState(() {
         _playbackWatch = watch;
@@ -375,12 +377,28 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     }
   }
 
+  Future<WatchDetail> _readWatch(String id) => _watchReads[id] ??= () async {
+    try {
+      final watch = await fetchWatchDetail(ref.read(apiClientProvider), ref.read(sessionProvider)!, id);
+      _watchCache[id] = watch;
+      return watch;
+    } finally {
+      _watchReads.remove(id);
+    }
+  }();
+
+  /// What Play launches with: the server's watch detail, which also holds
+  /// the remembered subtitle choice. When it can't be read, this page's own
+  /// title still plays from what the page knows.
   Future<WatchDetail> _resolveWatchDetail(String id) async {
     final cached = _watchCache[id];
     if (cached != null) return cached;
-    final detail = _detail;
-    if (detail != null && detail.item.contentId == id && detail.versions.isNotEmpty) {
-      final watch = WatchDetail(
+    try {
+      return await _readWatch(id);
+    } catch (_) {
+      final detail = _detail;
+      if (detail == null || detail.item.contentId != id || detail.versions.isEmpty) rethrow;
+      return WatchDetail(
         contentId: detail.item.contentId,
         type: detail.item.type,
         title: detail.item.title,
@@ -406,12 +424,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         seasonNumber: detail.item.seasonNumber,
         episodeNumber: detail.item.episodeNumber,
       );
-      _watchCache[id] = watch;
-      return watch;
     }
-    final watch = await fetchWatchDetail(ref.read(apiClientProvider), ref.read(sessionProvider)!, id);
-    _watchCache[id] = watch;
-    return watch;
   }
 
   Future<void> _play(String id, String title, {bool startFromBeginning = false, int? preferredFileId}) async {

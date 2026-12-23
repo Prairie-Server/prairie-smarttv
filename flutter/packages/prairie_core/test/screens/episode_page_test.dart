@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 // ignore: deprecated_member_use
@@ -56,46 +58,101 @@ ResponseBody _server(RequestOptions o) {
   return jsonResponse('{"title":"Not found"}', 404);
 }
 
-void main() {
-  setUp(installInMemorySharedPreferences);
+/// Answers the watch read only once [gate] completes.
+class _SlowWatch extends FakeHttpAdapter {
+  _SlowWatch(this.gate) : super(_server);
 
-  testWidgets('an episode opens its own page, and Back returns to it on the series page', (tester) async {
-    tester.view.physicalSize = const Size(1920, 1080);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  final Completer<void> gate;
 
-    final container = ProviderContainer(
-      overrides: [
-        sessionProvider.overrideWith(_SignedIn.new),
-        apiClientProvider.overrideWithValue(ApiClient(dio: Dio()..httpClientAdapter = FakeHttpAdapter(_server))),
-      ],
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+    if (!options.uri.path.startsWith('/api/v2/watch/')) return super.fetch(options, requestStream, cancelFuture);
+    requests.add(options);
+    await gate.future;
+    return jsonResponse(
+      jsonEncode({
+        ..._episode(2, 3),
+        'versions': [
+          {'file_id': '1', 'duration': 1500},
+        ],
+        'effective_subtitle_mode': 'always',
+        'effective_subtitle_language': 'eng',
+      }),
+      200,
     );
-    addTearDown(container.dispose);
-    container.read(routeProvider.notifier).go(const DetailRoute(contentId: 'show', back: HomeRoute()));
+  }
+}
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          home: Scaffold(
-            body: Consumer(
-              builder: (context, ref, _) {
-                final route = ref.watch(routeProvider);
-                if (route is! DetailRoute) return const SizedBox();
-                return ItemDetailScreen(
-                  key: ValueKey(route.contentId),
-                  contentId: route.contentId,
-                  back: route.back,
-                  season: route.season,
-                  restoreEpisodeId: route.restoreEpisodeId,
-                );
-              },
-            ),
+/// Shows the detail page [start] opens, following the route from there.
+Future<ProviderContainer> _open(WidgetTester tester, DetailRoute start, FakeHttpAdapter adapter) async {
+  tester.view.physicalSize = const Size(1920, 1080);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final container = ProviderContainer(
+    overrides: [
+      sessionProvider.overrideWith(_SignedIn.new),
+      apiClientProvider.overrideWithValue(ApiClient(dio: Dio()..httpClientAdapter = adapter)),
+    ],
+  );
+  addTearDown(container.dispose);
+  container.read(routeProvider.notifier).go(start);
+
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) {
+              final route = ref.watch(routeProvider);
+              if (route is! DetailRoute) return const SizedBox();
+              return ItemDetailScreen(
+                key: ValueKey(route.contentId),
+                contentId: route.contentId,
+                back: route.back,
+                season: route.season,
+                restoreEpisodeId: route.restoreEpisodeId,
+              );
+            },
           ),
         ),
       ),
-    );
+    ),
+  );
+  return container;
+}
+
+void main() {
+  setUp(installInMemorySharedPreferences);
+
+  testWidgets('Play waits for the watch detail, so a remembered subtitle choice applies', (tester) async {
+    final gate = Completer<void>();
+    final adapter = _SlowWatch(gate);
+    final container = await _open(tester, const DetailRoute(contentId: 's2e3', back: HomeRoute()), adapter);
+    Future<void> load() async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await load();
+    await tester.tap(find.text('Start Over'));
+    await load();
+    expect(container.read(routeProvider), isA<DetailRoute>());
+
+    gate.complete();
+    await load();
+    final route = container.read(routeProvider);
+    expect(route, isA<PlayerRoute>());
+    expect((route as PlayerRoute).launch.watch?.effectiveSubtitleLanguage, 'eng');
+    // Play joined the page's own read.
+    expect(adapter.requests.where((o) => o.uri.path == '/api/v2/watch/s2e3'), hasLength(1));
+  });
+
+  testWidgets('an episode opens its own page, and Back returns to it on the series page', (tester) async {
+    final container = await _open(tester, const DetailRoute(contentId: 'show', back: HomeRoute()), FakeHttpAdapter(_server));
     // Spinners never settle, so step through the loads instead.
     Future<void> load() async {
       for (var i = 0; i < 20; i++) {

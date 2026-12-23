@@ -1990,7 +1990,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             widget.back,
             from: widget.launch.contentId,
             to: episode.contentId,
-            season: watch.seasonNumber,
+            season: watch.seasonNumber ?? episode.seasonNumber,
           ),
         ),
       );
