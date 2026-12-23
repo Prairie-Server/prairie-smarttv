@@ -12,7 +12,7 @@ const _inLibrary = RequestTitle(
 
 void main() {
   test('a title in the library opens its library page, others their request page', () {
-    const back = RequestsRoute(back: HomeRoute());
+    const back = RequestsRoute();
     final library = requestTitleDestination(_inLibrary, back);
     expect(library, isA<DetailRoute>());
     expect((library as DetailRoute).contentId, 'c8');
@@ -35,18 +35,17 @@ void main() {
   });
 
   test('the requests screens are the ones that close when requests turn off', () {
-    const hub = RequestsRoute(back: HomeRoute());
+    const hub = RequestsRoute();
     expect(isRequestsRoute(hub), isTrue);
     expect(isRequestsRoute(const RequestsRowRoute(rowKey: 'k', title: 'K', back: hub)), isTrue);
     expect(isRequestsRoute(const RequestTitleRoute(title: _missing, back: hub)), isTrue);
     expect(isRequestsRoute(const HomeRoute()), isFalse);
-    expect(shellTabFor(hub), isNull);
+    expect(shellTabFor(hub), ShellTab.requests);
   });
 
   test('returning to the hub or a row restores the opened card', () {
-    const hub = RequestsRoute(back: HomeRoute());
+    const hub = RequestsRoute();
     expect(hub.withRestore('movie:7').restoreKey, 'movie:7');
-    expect(hub.withRestore('movie:7').back, isA<HomeRoute>());
     const row = RequestsRowRoute(rowKey: 'trending', title: 'Trending', back: hub);
     final restored = row.withRestore('series:8');
     expect(restored.rowKey, 'trending');
@@ -55,7 +54,7 @@ void main() {
   });
 
   test('a brand browse page keeps its choices across a title and back', () {
-    const hub = RequestsRoute(back: HomeRoute());
+    const hub = RequestsRoute();
     const drama = DiscoverBrand(kind: 'genres', slug: 'drama', displayName: 'Drama', seriesSupported: true);
     const page = BrandBrowseRoute(brand: drama, back: hub);
     expect(isRequestsRoute(page), isTrue);

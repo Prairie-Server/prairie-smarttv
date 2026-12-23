@@ -34,6 +34,20 @@ String typeLabel(String? type) {
   }
 }
 
+/// The amber line over a detail page's title: "Movie · Drama · Thriller", or
+/// for an episode its series and number: "Percy Jackson · S1 · E3".
+String detailSourcesLine(ItemDetail detail) {
+  final series = detail.seriesTitle?.trim() ?? '';
+  if (detail.item.type.toLowerCase() == 'episode' && series.isNotEmpty) {
+    return [
+      series,
+      if (detail.seasonNumber != null) 'S${detail.seasonNumber}',
+      if (detail.episodeNumber != null) 'E${detail.episodeNumber}',
+    ].join(' · ');
+  }
+  return [typeLabel(detail.item.type), ...?detail.item.genres?.take(2)].join(' · ');
+}
+
 bool isSeriesType(String? type) {
   if (type == null) return false;
   final t = type.toLowerCase();
@@ -87,18 +101,13 @@ String? formatAirDate(String? raw) {
   return '${months[date.month - 1]} ${date.day}, ${date.year}';
 }
 
-/// "S01E02" — zero-padded so codes line up across a row; null unless both
-/// numbers are known. Matches the tvOS episode caption.
-String? episodeCode(int? seasonNumber, int? episodeNumber) {
-  if (seasonNumber == null || episodeNumber == null) return null;
-  String two(int n) => n.toString().padLeft(2, '0');
-  return 'S${two(seasonNumber)}E${two(episodeNumber)}';
-}
-
-/// An episode card's caption: "S01E02 · Pilot", or whichever part is known.
-String episodeCardTitle({int? seasonNumber, int? episodeNumber, required String title}) {
-  final parts = [?episodeCode(seasonNumber, episodeNumber), if (title.trim().isNotEmpty) title.trim()];
-  return parts.join(' · ');
+/// An episode card's caption: "2. Pilot", or "Episode 2" when it has no title
+/// of its own. The season is left out: the season chips above already say it.
+String episodeCardTitle({int? episodeNumber, required String title}) {
+  final name = title.trim();
+  if (episodeNumber == null) return name.isEmpty ? 'Episode' : name;
+  if (name.isEmpty || name.toLowerCase() == 'episode $episodeNumber') return 'Episode $episodeNumber';
+  return '$episodeNumber. $name';
 }
 
 /// The line under an episode card's caption: air date and runtime
@@ -107,6 +116,10 @@ String? episodeCardMeta({String? airDate, int? runtimeMinutes}) {
   final parts = [?formatAirDate(airDate), ?formatRuntimeMinutes(runtimeMinutes)];
   return parts.isEmpty ? null : parts.join(' · ');
 }
+
+/// Height of an episode card's grid cell: the still image, then up to five
+/// lines of text, which take more room when the viewer enlarges text.
+double episodeCardHeight(double textScale) => 158 + 98 * (textScale < 1 ? 1.0 : textScale);
 
 /// Mirrors `crewLine`.
 String? crewLine(ItemDetail detail) {

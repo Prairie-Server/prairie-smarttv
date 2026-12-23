@@ -106,6 +106,11 @@ void main() {
       final client = ApiClient(dio: Dio()..httpClientAdapter = adapter);
       final started = await startPlayback(client, session, input);
       await replanPlaybackAudio(client, session, started, audioTrackIndex: 1, positionSeconds: 30);
+      // The server may spend 30 s on its encoder alone before it answers.
+      final waits = {for (final o in adapter.requests) o.uri.path.split('/').last: o.receiveTimeout};
+      expect(waits['start'], const Duration(seconds: 90));
+      expect(waits['replan'], const Duration(seconds: 90));
+      expect(waits['capabilities'], const Duration(seconds: 30));
     });
 
     test('refuses to start when the server offers no installation', () async {

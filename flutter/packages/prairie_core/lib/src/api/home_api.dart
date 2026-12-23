@@ -2,7 +2,7 @@ import '../models/auth.dart';
 import '../models/catalog_item.dart';
 import 'api_client.dart';
 import 'api_error.dart';
-import 'catalog_api.dart' show catalogItemFromJson;
+import 'catalog_api.dart' show catalogItemsFromJson;
 
 /// Mirrors `HomeSection` from src/api/home.ts.
 class HomeSection {
@@ -44,9 +44,7 @@ class HomeSection {
     featured: json['featured'] as bool?,
     itemLimit: json['item_limit'] as int?,
     totalCount: json['total_count'] as int?,
-    items: (json['items'] as List<dynamic>? ?? [])
-        .map((j) => catalogItemFromJson(j as Map<String, dynamic>))
-        .toList(),
+    items: catalogItemsFromJson(json['items']),
   );
 }
 
@@ -110,6 +108,12 @@ Future<List<HomeSection>> fetchHomeSections(ApiClient client, PrairieSession ses
     if (itemLimit == null || !rejectsItemLimit(e)) rethrow;
     json = await client.request<Map<String, dynamic>>(_sessionOptions(session), '/api/v2/home/sections');
   }
-  final sections = json['sections'] as List<dynamic>?;
-  return sections?.map((s) => HomeSection.fromJson(s as Map<String, dynamic>)).toList() ?? [];
+  final sections = (json['sections'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+  return [
+    for (final raw in sections)
+      if (HomeSection.fromJson(raw) case final section
+          // A row of nothing but ebooks goes altogether.
+          when section.items.isNotEmpty || (raw['items'] as List<dynamic>? ?? []).isEmpty)
+        section,
+  ];
 }
