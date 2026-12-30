@@ -87,6 +87,20 @@ class CatalogQuery {
     order: order,
   );
 
+  // Unlike v1, v2 uses a POST body, an opaque window cursor, and an explicit
+  // seek for later pages.
+  Map<String, dynamic> get _body => {
+    if (libraryId != null) 'library_id': '$libraryId',
+    if (type != null) 'type': type,
+    if (q != null && q!.isNotEmpty) 'q': q,
+    if (source != null) 'source': source,
+    if (collectionId != null) 'collection_id': collectionId,
+    if (offset != null) 'seek': offset,
+    if (limit != null) 'limit': limit,
+    if (snapshot != null) 'cursor': snapshot,
+    if (sort != null) 'sort': sort,
+    if (order != null) 'order': order,
+  };
 }
 
 /// Mirrors `CatalogResponse` from src/api/catalog.ts.
@@ -103,27 +117,112 @@ class CatalogResponse {
   final int read;
 }
 
-/// Mirrors `fetchCatalog`. Response caching (`cachedRequest`) isn't ported.
-Future<CatalogResponse> fetchCatalog(ApiClient client, PrairieSession session, [CatalogQuery query = const CatalogQuery()]) async {
-  // Catalog reads moved to the v2 contract. Unlike v1, v2 uses a POST body,
-  // an opaque window cursor, and an explicit seek for later pages.
-  final body = <String, dynamic>{
-    if (query.libraryId != null) 'library_id': '${query.libraryId}',
-    if (query.type != null) 'type': query.type,
-    if (query.q != null && query.q!.isNotEmpty) 'q': query.q,
-    if (query.source != null) 'source': query.source,
-    if (query.collectionId != null) 'collection_id': query.collectionId,
-    if (query.offset != null) 'seek': query.offset,
-    if (query.limit != null) 'limit': query.limit,
-    if (query.snapshot != null) 'cursor': query.snapshot,
-    if (query.sort != null) 'sort': query.sort,
-    if (query.order != null) 'order': query.order,
-  };
+/// A window of a catalog query by position: [slots] holds one entry for every
+/// title the server sent, null where this app hides it, so the entry at `i`
+/// is the title at the query's offset plus `i`.
+class CatalogSlots {
+  const CatalogSlots({required this.slots, this.total, this.snapshot});
+
+  final List<CatalogItem?> slots;
+  final int? total;
+  final String? snapshot;
+}
+
+/// Reads one window of [query] without closing up around hidden titles.
+Future<CatalogSlots> fetchCatalogSlots(ApiClient client, PrairieSession session, CatalogQuery query) async {
   final json = await client.request<Map<String, dynamic>>(
     _sessionOptions(session),
     '/api/v2/catalog/query',
     method: 'POST',
-    body: body,
+    body: query._body,
+  );
+  return CatalogSlots(
+    slots: [
+      for (final item in json['items'] as List<dynamic>? ?? const [])
+        if (catalogItemFromJson(item as Map<String, dynamic>) case final card) isEbookType(card.type) ? null : card,
+    ],
+    total: json['total'] as int?,
+    snapshot: json['window_cursor'] as String?,
+  );
+}
+
+/// Where a letter's titles start in a title-sorted list.
+class CatalogLetter {
+  const CatalogLetter({required this.letter, required this.position});
+
+  /// `A` to `Z`, or `#` for everything else.
+  final String letter;
+
+  /// The zero-based position of the letter's first title.
+  final int position;
+}
+
+/// The letters of a title-sorted list and where each one starts.
+class CatalogLetterIndex {
+  const CatalogLetterIndex({required this.total, required this.letters, required this.runs});
+
+  final int total;
+
+  /// Every letter that has titles, once.
+  final List<CatalogLetter> letters;
+
+  /// The list's stretches of one letter, in list order. A letter comes up
+  /// again when the server's collation splits its titles.
+  final List<CatalogLetter> runs;
+
+  /// The letter the title at [position] is under.
+  String? letterAt(int position) {
+    String? letter;
+    for (final run in runs) {
+      if (run.position > position) break;
+      letter = run.letter;
+    }
+    return letter;
+  }
+}
+
+List<CatalogLetter> _lettersFromJson(Object? json) => [
+  for (final entry in json as List<dynamic>? ?? const [])
+    if (entry case {'letter': final String letter, 'position': final int position}) CatalogLetter(letter: letter, position: position),
+];
+
+/// How long the letters may hold up a library before it opens without them.
+const _lettersTimeout = Duration(seconds: 3);
+
+/// `POST /api/v2/catalog/letters`: the letter index of [query]'s titles. Null
+/// when the server has none to give (an older server answers 404), in which
+/// case the list has no letters to jump to.
+Future<CatalogLetterIndex?> fetchCatalogLetters(ApiClient client, PrairieSession session, CatalogQuery query) async {
+  try {
+    final json = await client
+        .request<Map<String, dynamic>>(
+          _sessionOptions(session),
+          '/api/v2/catalog/letters',
+          method: 'POST',
+          body: {
+            if (query.libraryId != null) 'library_id': '${query.libraryId}',
+            if (query.type != null) 'type': query.type,
+            if (query.order != null) 'order': query.order,
+          },
+        )
+        .timeout(_lettersTimeout);
+    final letters = _lettersFromJson(json['letters']);
+    final runs = _lettersFromJson(json['runs']);
+    final total = json['total'] as int? ?? 0;
+    if (letters.isEmpty || total <= 0) return null;
+    return CatalogLetterIndex(total: total, letters: letters, runs: runs.isEmpty ? letters : runs);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Mirrors `fetchCatalog`. Response caching (`cachedRequest`) isn't ported.
+Future<CatalogResponse> fetchCatalog(ApiClient client, PrairieSession session, [CatalogQuery query = const CatalogQuery()]) async {
+  final json = await client.request<Map<String, dynamic>>(
+    _sessionOptions(session),
+    '/api/v2/catalog/query',
+    method: 'POST',
+    body: query._body,
   );
   final page = json['page'] as Map<String, dynamic>?;
   final items = catalogItemsFromJson(json['items']);
