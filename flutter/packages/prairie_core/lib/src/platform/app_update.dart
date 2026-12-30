@@ -34,10 +34,49 @@ int compareVersions(String a, String b) {
   return preA ? -1 : 1;
 }
 
+enum AppUpdateState {
+  /// The running build is the newest release (or newer).
+  upToDate,
+
+  /// A newer release is out.
+  available,
+
+  /// The last check failed and no newer release is known.
+  unavailable,
+
+  /// An unstamped development build, which never checks.
+  disabled,
+}
+
+/// How the running build compares to the latest known release.
+class AppUpdateStatus {
+  const AppUpdateStatus({required this.state, required this.currentVersion, this.latestVersion, this.url});
+
+  final AppUpdateState state;
+
+  /// Empty for an unstamped development build.
+  final String currentVersion;
+
+  /// The latest known release without its tag's leading `v`, or null.
+  final String? latestVersion;
+
+  /// The latest known release's page, or null.
+  final String? url;
+
+  /// The newer release to offer, if any.
+  AvailableUpdate? get update {
+    final version = latestVersion;
+    final page = url;
+    if (state != AppUpdateState.available || version == null || page == null) return null;
+    return AvailableUpdate(version: version, url: page);
+  }
+}
+
 /// Checks GitHub Releases for a newer sideload package at most once per
 /// [interval], caching the answer in shared_preferences — unauthenticated
 /// GitHub allows 60 requests/hour per IP, and a household's TVs share one.
-/// Every failure is silent: no update notice is ever better than an error.
+/// Failures never throw: [check] stays silent and [status] reports
+/// [AppUpdateState.unavailable].
 class AppUpdateChecker {
   AppUpdateChecker({
     required this.prefs,
@@ -48,9 +87,13 @@ class AppUpdateChecker {
   }) : _now = now ?? DateTime.now;
 
   static const latestReleaseUrl = 'https://api.github.com/repos/Prairie-Server/prairie-smarttv/releases/latest';
+
+  /// Every release's notes, for when no single release is known.
+  static const releasesUrl = 'https://github.com/Prairie-Server/prairie-smarttv/releases';
   static const _checkedAtKey = 'prairie.update.checked_at';
   static const _tagKey = 'prairie.update.latest_tag';
   static const _urlKey = 'prairie.update.latest_url';
+  static const _failedKey = 'prairie.update.failed';
 
   final SharedPreferencesAsync prefs;
   final Dio dio;
@@ -60,27 +103,48 @@ class AppUpdateChecker {
   final Duration interval;
   final DateTime Function() _now;
 
-  Future<AvailableUpdate?> check() async {
-    if (currentVersion.isEmpty) return null;
+  /// The newer release to announce, or null.
+  Future<AvailableUpdate?> check() async => (await status()).update;
+
+  Future<AppUpdateStatus> status() async {
+    if (currentVersion.isEmpty) {
+      return AppUpdateStatus(state: AppUpdateState.disabled, currentVersion: currentVersion);
+    }
     try {
       var tag = await prefs.getString(_tagKey);
       var url = await prefs.getString(_urlKey);
+      var failed = await prefs.getBool(_failedKey) ?? false;
       final checkedAt = await prefs.getInt(_checkedAtKey);
       final now = _now();
       if (checkedAt == null || now.difference(DateTime.fromMillisecondsSinceEpoch(checkedAt)) >= interval) {
-        // Stamp the attempt first so a failing request also waits a day.
+        // Stamp the attempt first so a failing request also waits a day, and
+        // count it as failed until it succeeds.
         await prefs.setInt(_checkedAtKey, now.millisecondsSinceEpoch);
+        await prefs.setBool(_failedKey, true);
         final latest = await _fetchLatest();
+        failed = latest == null;
         if (latest != null) {
           (tag, url) = latest;
           await prefs.setString(_tagKey, tag);
           await prefs.setString(_urlKey, url);
+          await prefs.setBool(_failedKey, false);
         }
       }
-      if (tag == null || url == null || compareVersions(tag, currentVersion) <= 0) return null;
-      return AvailableUpdate(version: tag.replaceFirst(RegExp(r'^[vV]'), ''), url: url);
+      final known = tag != null && url != null;
+      // A cached newer release is still newer when today's check failed.
+      final newer = known && compareVersions(tag, currentVersion) > 0;
+      return AppUpdateStatus(
+        state: newer
+            ? AppUpdateState.available
+            : failed || !known
+            ? AppUpdateState.unavailable
+            : AppUpdateState.upToDate,
+        currentVersion: currentVersion,
+        latestVersion: known ? tag.replaceFirst(RegExp(r'^[vV]'), '') : null,
+        url: known ? url : null,
+      );
     } catch (_) {
-      return null;
+      return AppUpdateStatus(state: AppUpdateState.unavailable, currentVersion: currentVersion);
     }
   }
 

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prairie_core/prairie_core.dart';
 import 'package:prairie_core/src/lib/thumbhash.dart';
 import 'package:prairie_core/src/lib/trailer_rail.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:prairie_core/src/widgets/qr_link_dialog.dart';
 
 /// A 16:9 card in a title page's Trailers & Extras rail: the still (or its
 /// ThumbHash while it loads), the title, and `YouTube` or the runtime below.
@@ -51,10 +51,7 @@ class _TrailerCardState extends State<TrailerCard> {
             decoration: BoxDecoration(
               color: PrairieColors.bgElevated.withValues(alpha: 0.72),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: _focused ? prairieCardFocusOutline : PrairieColors.ink.withValues(alpha: 0.1),
-                width: _focused ? prairieCardFocusOutlineWidth : 1,
-              ),
+              border: prairieCardBorder(focused: _focused),
               boxShadow: _focused ? prairieCardFocusShadow : null,
             ),
             child: ClipRRect(
@@ -147,27 +144,10 @@ Future<void> openYouTubeTrailer(BuildContext context, WidgetRef ref, YouTubeTrai
   if (launcher != null) await ref.read(themeMusicControllerProvider).stop();
   final opened = launcher != null && await launcher.openWatchPage(videoId: videoId, watchUrl: watchUrl);
   if (opened || !context.mounted) return;
-  await showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: PrairieColors.bgElevated,
-      title: Text(entry.title, style: const TextStyle(color: PrairieColors.ink)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            "This TV couldn't open YouTube. Scan the code to watch on your phone.",
-            style: TextStyle(color: PrairieColors.muted),
-          ),
-          const SizedBox(height: 16),
-          QrImageView(data: watchUrl, size: 180, backgroundColor: Colors.white),
-          const SizedBox(height: 12),
-          SelectableText(watchUrl, style: const TextStyle(color: PrairieColors.muted, fontSize: 12)),
-        ],
-      ),
-      actions: [
-        TextButton(autofocus: true, onPressed: () => Navigator.pop(context), child: const Text('Close')),
-      ],
-    ),
+  await showQrLinkDialog(
+    context,
+    title: entry.title,
+    message: "This TV couldn't open YouTube. Scan the code to watch on your phone.",
+    url: watchUrl,
   );
 }

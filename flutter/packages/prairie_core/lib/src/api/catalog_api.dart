@@ -13,6 +13,18 @@ ApiClientOptions _sessionOptions(PrairieSession session) => ApiClientOptions(
   profileToken: session.profileToken,
 );
 
+/// An episode's own artwork is a still, often missing, so its poster is the
+/// season's, then the series', as on Android.
+String? _posterUrl(Map<String, dynamic> json) {
+  String? url(String key) => switch (json[key]) {
+    final String value when value.trim().isNotEmpty => value,
+    _ => null,
+  };
+  final own = url('poster_url');
+  if (json['type'] != 'episode') return own;
+  return url('season_poster_url') ?? url('series_poster_url') ?? own;
+}
+
 CatalogItem catalogItemFromJson(Map<String, dynamic> json) => CatalogItem(
   contentId: json['content_id'] as String,
   type: json['type'] as String,
@@ -23,7 +35,7 @@ CatalogItem catalogItemFromJson(Map<String, dynamic> json) => CatalogItem(
   contentRating: json['content_rating'] as String?,
   ratingImdb: (json['rating_imdb'] as num?)?.toDouble(),
   overview: json['overview'] as String?,
-  posterUrl: json['poster_url'] as String?,
+  posterUrl: _posterUrl(json),
   posterAvifUrl: json['poster_avif_url'] as String?,
   backdropUrl: json['backdrop_url'] as String?,
   backdropAvifUrl: json['backdrop_avif_url'] as String?,

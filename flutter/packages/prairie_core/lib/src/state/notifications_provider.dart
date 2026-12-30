@@ -24,12 +24,17 @@ final notificationUnreadCountProvider = FutureProvider<int>((ref) async {
   }
 });
 
-/// A newer sideload release, if any — see [AppUpdateChecker]. Checked once
-/// per app run (and at most once a day against GitHub).
-final appUpdateProvider = FutureProvider<AvailableUpdate?>((ref) {
+/// How this build compares to the latest release — see [AppUpdateChecker].
+/// Checked once per app run (and at most once a day against GitHub).
+final appUpdateStatusProvider = FutureProvider<AppUpdateStatus>((ref) {
   return AppUpdateChecker(
     prefs: ref.read(sharedPreferencesProvider),
     dio: ref.read(apiClientProvider).dio,
     currentVersion: stampedAppVersion,
-  ).check();
+  ).status();
 });
+
+/// A newer sideload release, if any.
+final appUpdateProvider = FutureProvider<AvailableUpdate?>(
+  (ref) async => (await ref.watch(appUpdateStatusProvider.future)).update,
+);
