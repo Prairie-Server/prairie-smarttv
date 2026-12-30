@@ -305,6 +305,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         variant: MediaRowVariant.landscape,
         trailing: explore,
         cacheExtent: cacheExtent,
+        // The first row scrolls the page to the top instead.
+        centerOnFocus: sectionIndex != 0,
         itemBuilder: (context, item, index) {
           final remaining = (item.durationSeconds != null && item.positionSeconds != null)
               ? formatRuntimeSeconds(item.durationSeconds! - item.positionSeconds!)
@@ -338,6 +340,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       items: section.items,
       trailing: explore,
       cacheExtent: cacheExtent,
+      // The first row scrolls the page to the top instead.
+      centerOnFocus: sectionIndex != 0,
       itemBuilder: (context, item, index) {
         final isRestore = restoreItemIndex == index;
         final isFirstCard = sectionIndex == 0 && index == 0;
@@ -405,7 +409,7 @@ class _OnNowCardState extends State<_OnNowCard> {
         child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _focused ? prairieCardFocusOutline : Colors.transparent, width: prairieCardFocusOutlineWidth),
+          border: prairieCardBorder(focused: _focused, resting: Colors.transparent),
           boxShadow: _focused ? prairieCardFocusShadow : null,
         ),
         child: SizedBox(

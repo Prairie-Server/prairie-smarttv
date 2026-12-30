@@ -98,5 +98,47 @@ void main() {
       expect(await checker(current: '').check(), isNull);
       expect(adapter.callCount, 0);
     });
+
+    test('status tells an up-to-date build from a newer release', () async {
+      final newer = await checker().status();
+      expect(newer.state, AppUpdateState.available);
+      expect(newer.latestVersion, '0.5.0');
+      expect(newer.update?.url, 'https://github.com/r/releases/tag/v0.5.0');
+
+      final current = await checker(current: '0.5.0').status();
+      expect(current.state, AppUpdateState.upToDate);
+      expect(current.latestVersion, '0.5.0');
+      expect(current.update, isNull);
+    });
+
+    test('status stays unavailable after a failed check until one succeeds', () async {
+      final working = adapter;
+      adapter = FakeHttpAdapter((_) => jsonResponse('{"message":"rate limited"}', 403));
+      expect((await checker(current: '0.5.0').status()).state, AppUpdateState.unavailable);
+      adapter = working;
+      expect((await checker(current: '0.5.0').status()).state, AppUpdateState.unavailable);
+
+      now = now.add(const Duration(days: 1));
+      expect((await checker(current: '0.5.0').status()).state, AppUpdateState.upToDate);
+    });
+
+    test('a failed check keeps the last known release', () async {
+      await checker().check();
+      adapter = FakeHttpAdapter((_) => jsonResponse('{}', 500));
+      now = now.add(const Duration(days: 1));
+
+      expect((await checker().status()).state, AppUpdateState.available);
+      final current = await checker(current: '0.5.0').status();
+      expect(current.state, AppUpdateState.unavailable);
+      expect(current.latestVersion, '0.5.0');
+      expect(current.update, isNull);
+    });
+
+    test('an unstamped build reports disabled', () async {
+      final status = await checker(current: '').status();
+      expect(status.state, AppUpdateState.disabled);
+      expect(status.latestVersion, isNull);
+      expect(adapter.callCount, 0);
+    });
   });
 }

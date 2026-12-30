@@ -98,6 +98,17 @@ const prairieCardFocusShadow = [
   BoxShadow(color: Color(0x8C000000), blurRadius: 28, offset: Offset(0, 12)),
 ];
 
+/// The border of a card. The focus outline is drawn outside the card: a
+/// [DecoratedBox] paints behind its child, so an inside outline would be
+/// hidden wherever artwork reaches the card's edge.
+Border prairieCardBorder({required bool focused, Color? resting}) => focused
+    ? Border.all(
+        color: prairieCardFocusOutline,
+        width: prairieCardFocusOutlineWidth,
+        strokeAlign: BorderSide.strokeAlignOutside,
+      )
+    : Border.all(color: resting ?? PrairieColors.ink.withValues(alpha: 0.1));
+
 ButtonStyle _prairiePrimaryButtonStyle() {
   return ButtonStyle(
     backgroundColor: WidgetStateProperty.resolveWith((states) {

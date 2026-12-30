@@ -47,10 +47,7 @@ class _ExploreAllCardState extends State<ExploreAllCard> {
             decoration: BoxDecoration(
               color: PrairieColors.bgSoft.withValues(alpha: 0.72),
               borderRadius: radius,
-              border: Border.all(
-                color: _focused ? prairieCardFocusOutline : PrairieColors.ink.withValues(alpha: 0.1),
-                width: _focused ? prairieCardFocusOutlineWidth : 1,
-              ),
+              border: prairieCardBorder(focused: _focused),
               boxShadow: _focused ? prairieCardFocusShadow : null,
             ),
             child: const Center(

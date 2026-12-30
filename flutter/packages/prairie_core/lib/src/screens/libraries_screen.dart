@@ -93,7 +93,10 @@ class _LibraryCardState extends State<_LibraryCard> {
           borderRadius: BorderRadius.circular(14),
           onTap: widget.onTap,
           autofocus: widget.autofocus,
-          onFocusChange: (value) => setState(() => _focused = value),
+          onFocusChange: (value) {
+            setState(() => _focused = value);
+            if (value) centerOnPage(context);
+          },
           // The theme's default focusColor (a light amber overlay) would
           // otherwise paint on top of the outline below.
           focusColor: Colors.transparent,
@@ -103,7 +106,7 @@ class _LibraryCardState extends State<_LibraryCard> {
             duration: prairieCardFocusDuration,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _focused ? prairieCardFocusOutline : Colors.transparent, width: prairieCardFocusOutlineWidth),
+              border: prairieCardBorder(focused: _focused, resting: Colors.transparent),
               boxShadow: _focused ? prairieCardFocusShadow : null,
             ),
             child: Center(
