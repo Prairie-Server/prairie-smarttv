@@ -316,6 +316,29 @@ void main() {
       expect(result, null);
     });
   });
+  test('a catalog page of nothing but ebooks reads on to the next', () async {
+    final dio = Dio()..httpClientAdapter = FakeHttpAdapter((options) {
+      final seek = (options.data as Map)['seek'];
+      return jsonResponse(
+        seek == 0
+            ? '{"items":[{"content_id":"a","type":"ebook","title":"A"},{"content_id":"b","type":"ebook","title":"B"}],"window_cursor":"w","page":{"has_more":true}}'
+            : '{"items":[{"content_id":"c","type":"ebook","title":"C"},{"content_id":"d","type":"movie","title":"D"}],"page":{"has_more":true}}',
+        200,
+      );
+    });
+    final adapter = dio.httpClientAdapter as FakeHttpAdapter;
+    final page = await fetchCatalog(
+      ApiClient(dio: dio),
+      const PrairieSession(serverUrl: 'https://prairie.example', accessToken: 'token', username: 'user', profileId: 'p1'),
+      const CatalogQuery(source: 'user_collection', collectionId: '9', offset: 0, limit: 2),
+    );
+    expect(page.items.single.contentId, 'd');
+    expect(page.read, 4);
+    expect(page.snapshot, 'w');
+    expect(page.hasMore, isTrue);
+    expect(adapter.requests.last.data, {'source': 'user_collection', 'collection_id': '9', 'seek': 2, 'limit': 2, 'cursor': 'w'});
+  });
+
   test('catalog v2 query uses cursor and seek', () async {
     final dio = Dio()..httpClientAdapter = FakeHttpAdapter((_) => jsonResponse(
       '{"items":[{"content_id":"movie:heat","type":"movie","title":"Heat","year":1995}],"total":1,"total_exact":true,"window_cursor":"cursor-1","page":{"has_more":false}}',

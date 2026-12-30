@@ -3,6 +3,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:prairie_core/prairie_core.dart';
 
 void main() {
+  group('backAfterEpisodeChange', () {
+    const series = DetailRoute(contentId: 'show', back: HomeRoute(), season: 1, restoreEpisodeId: 'e3');
+    const page = DetailRoute(contentId: 'e3', back: series);
+
+    test('an episode page follows to the new episode, and so does its series', () {
+      final back = backAfterEpisodeChange(page, from: 'e3', to: 'e4', season: 2) as DetailRoute;
+      expect(back.contentId, 'e4');
+      final behind = back.back as DetailRoute;
+      expect(behind.contentId, 'show');
+      expect(behind.season, 2);
+      expect(behind.restoreEpisodeId, 'e4');
+      expect(behind.back, isA<HomeRoute>());
+    });
+
+    test('an episode page opened from Home still goes back there', () {
+      const fromHome = DetailRoute(contentId: 'e3', back: HomeRoute());
+      final back = backAfterEpisodeChange(fromHome, from: 'e3', to: 'e4') as DetailRoute;
+      expect(back.contentId, 'e4');
+      expect(back.back, isA<HomeRoute>());
+    });
+
+    test('a series page or a browse page stays as it is', () {
+      expect(backAfterEpisodeChange(series, from: 'e3', to: 'e4'), same(series));
+      const home = HomeRoute();
+      expect(backAfterEpisodeChange(home, from: 'e3', to: 'e4'), same(home));
+    });
+  });
+
   group('shellTabFor', () {
     test('maps browse routes to their tab', () {
       expect(shellTabFor(const HomeRoute()), ShellTab.home);
@@ -86,7 +114,19 @@ void main() {
       expect(visibleShellTabs(libraries: const [], liveTv: false, active: ShellTab.livetv), contains(ShellTab.livetv));
     });
 
-    test('has no Libraries, Collections or Requests tab', () {
+    test('adds Discover after For You while the server takes requests', () {
+      expect(visibleShellTabs(libraries: const [], liveTv: true, requests: true), [
+        ShellTab.search,
+        ShellTab.home,
+        ShellTab.forYou,
+        ShellTab.requests,
+        ShellTab.calendar,
+        ShellTab.livetv,
+      ]);
+      expect(visibleShellTabs(libraries: const [], liveTv: false, active: ShellTab.requests), contains(ShellTab.requests));
+    });
+
+    test('has no Libraries or Collections tab', () {
       final names = visibleShellTabs(libraries: const [movies], liveTv: true).map((t) => t.name);
       expect(names, isNot(contains('libraries')));
       expect(names, isNot(contains('collections')));

@@ -108,7 +108,7 @@ class RequestTitleCard extends StatelessWidget {
   }
 }
 
-/// The Requests hub: the viewer's own requests, then the server's Discover
+/// The Discover tab: the viewer's own requests, then the server's Discover
 /// rows in the admin's order: title rows ending in a See all card, and
 /// studio, network and genre rows whose cards open a browse page.
 class RequestsScreen extends ConsumerStatefulWidget {
@@ -161,14 +161,12 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> with _RequestsG
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = e is ApiError ? e.message : 'Could not load requests');
+      setState(() => _error = e is ApiError ? e.message : 'Could not load Discover');
       _afterRequestsError(e);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
-
-  void _back() => ref.read(routeProvider.notifier).go(widget.route.back);
 
   void _open(RequestTitle title) {
     ref.read(routeProvider.notifier).go(requestTitleDestination(title, widget.route.withRestore(title.key)));
@@ -211,71 +209,61 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> with _RequestsG
       );
     }
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Requests', style: TextStyle(fontFamily: 'Fraunces')),
-          leading: BackButton(onPressed: _back),
-        ),
-        body: _loading
-            ? const Center(child: PrairieLoadingIndicator())
-            : _rows.isEmpty && mine.isEmpty
-            ? Center(
-                child: Text(
-                  _error ?? 'Nothing to discover right now.',
-                  style: TextStyle(color: _error == null ? PrairieColors.muted : PrairieColors.danger),
-                ),
-              )
-            : ListView(
-                clipBehavior: Clip.none,
-                padding: const EdgeInsets.only(top: 16, bottom: 32),
-                children: [
-                  if (mine.isNotEmpty)
-                    MediaRow<RequestTitle>(
-                      title: 'My requests',
-                      items: mine,
-                      itemBuilder: (context, title, index) => card(title, row: -1, first: index == 0),
-                    ),
-                  for (final (rowIndex, row) in _rows.indexed)
-                    switch (row) {
-                      DiscoverTitleRow(:final section) => MediaRow<RequestTitle>(
-                        title: section.title,
-                        items: section.results,
-                        itemBuilder: (context, title, index) => card(title, row: rowIndex, first: index == 0),
-                        trailing: section.followingPage == null
-                            ? null
-                            : ExploreAllCard(
-                                focusNode: restoreKey == 'row:${section.key}' ? _restoreFocus : null,
-                                onTap: () => ref.read(routeProvider.notifier).go(
-                                  RequestsRowRoute(
-                                    rowKey: section.key,
-                                    title: section.title,
-                                    back: widget.route.withRestore('row:${section.key}'),
-                                  ),
+    return ShellScaffold(
+      active: ShellTab.requests,
+      body: _loading
+          ? const Center(child: PrairieLoadingIndicator())
+          : _rows.isEmpty && mine.isEmpty
+          ? Center(
+              child: Text(
+                _error ?? 'Nothing to discover right now.',
+                style: TextStyle(color: _error == null ? PrairieColors.muted : PrairieColors.danger),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.only(top: 16, bottom: 32),
+              children: [
+                if (mine.isNotEmpty)
+                  MediaRow<RequestTitle>(
+                    title: 'My requests',
+                    items: mine,
+                    itemBuilder: (context, title, index) => card(title, row: -1, first: index == 0),
+                  ),
+                for (final (rowIndex, row) in _rows.indexed)
+                  switch (row) {
+                    DiscoverTitleRow(:final section) => MediaRow<RequestTitle>(
+                      title: section.title,
+                      items: section.results,
+                      itemBuilder: (context, title, index) => card(title, row: rowIndex, first: index == 0),
+                      trailing: section.followingPage == null
+                          ? null
+                          : ExploreAllCard(
+                              focusNode: restoreKey == 'row:${section.key}' ? _restoreFocus : null,
+                              onTap: () => ref.read(routeProvider.notifier).go(
+                                RequestsRowRoute(
+                                  rowKey: section.key,
+                                  title: section.title,
+                                  back: widget.route.withRestore('row:${section.key}'),
                                 ),
                               ),
-                      ),
-                      DiscoverBrandRow(:final title, :final brands) => MediaRow<DiscoverBrand>(
-                        title: title,
-                        items: brands,
-                        variant: MediaRowVariant.landscape,
-                        itemBuilder: (context, brand, index) => BrandCard(
-                          brand: brand,
-                          autofocus: identical(brand, firstCard),
-                          focusNode: restoreKey == 'brand:${brand.key}' ? _restoreFocus : null,
-                          onTap: () => ref.read(routeProvider.notifier).go(
-                            BrandBrowseRoute(brand: brand, back: widget.route.withRestore('brand:${brand.key}')),
-                          ),
+                            ),
+                    ),
+                    DiscoverBrandRow(:final title, :final brands) => MediaRow<DiscoverBrand>(
+                      title: title,
+                      items: brands,
+                      variant: MediaRowVariant.landscape,
+                      itemBuilder: (context, brand, index) => BrandCard(
+                        brand: brand,
+                        autofocus: identical(brand, firstCard),
+                        focusNode: restoreKey == 'brand:${brand.key}' ? _restoreFocus : null,
+                        onTap: () => ref.read(routeProvider.notifier).go(
+                          BrandBrowseRoute(brand: brand, back: widget.route.withRestore('brand:${brand.key}')),
                         ),
                       ),
-                    },
-                ],
-              ),
-      ),
+                    ),
+                  },
+              ],
+            ),
     );
   }
 }

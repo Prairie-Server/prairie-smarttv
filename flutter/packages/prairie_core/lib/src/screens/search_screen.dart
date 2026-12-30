@@ -20,6 +20,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _entryFocus = FocusNode();
   String _submitted = '';
   List<CatalogItem> _items = [];
+
+  /// How many titles the server has sent: where the next page starts.
+  int _read = 0;
   bool _hasMore = false;
   String? _snapshot;
   bool _loading = false;
@@ -98,6 +101,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (!mounted || generation != _generation) return;
       setState(() {
         _items = page.items;
+        _read = page.read;
         _hasMore = page.hasMore ?? false;
         _snapshot = page.snapshot;
       });
@@ -176,11 +180,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       final page = await fetchCatalog(
         ref.read(apiClientProvider),
         session,
-        CatalogQuery(q: _submitted, offset: _items.length, limit: 48, snapshot: _snapshot),
+        CatalogQuery(q: _submitted, offset: _read, limit: 48, snapshot: _snapshot),
       );
       if (!mounted) return;
       setState(() {
         _items = [..._items, ...page.items];
+        _read += page.read;
         _hasMore = page.hasMore ?? false;
         if (page.snapshot != null) _snapshot = page.snapshot;
       });

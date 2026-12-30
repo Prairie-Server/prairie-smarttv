@@ -37,6 +37,11 @@ double seekPreviewLeft(double barWidth, double bubbleWidth, double fraction, dou
 
 /// How long the seek bar waits after the last Left/Right before seeking.
 const _scrubCommitDelay = Duration(milliseconds: 400);
+
+/// The same wait while the key is still down: long enough for a remote's
+/// first key repeat, so a hold isn't cut short by a seek. It still ends on
+/// its own for a remote that never reports the release.
+const _scrubHeldCommitDelay = Duration(seconds: 1);
 /// HLS remux/transcode sessions that stop advancing for this long after play
 /// started are treated as a dead encode (ffmpeg exit) rather than forever-buffer.
 const _hlsStallTimeout = Duration(seconds: 20);
@@ -212,6 +217,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   PlaybackSkipSettings? _skip;
   /// Marker regions of the playing file, source time.
   List<MarkerRegion> _markers = const [];
+  /// Seek previews and the file they belong to; null until loaded.
+  TrickplayInfo? _trickplay;
+  int? _trickplayFileId;
   /// Episodes around this one; null for movies or until loaded.
   SeriesContext? _series;
   /// Markers already acted on (skipped, prompted and answered) this session.
@@ -296,6 +304,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (!mounted || watch == null) return;
     final markers = selectFileVersion(watch, widget.launch.fileId)?.markers ?? const <MarkerRegion>[];
     setState(() => _markers = markers);
+    unawaited(_loadTrickplay(client, session, contentId, watch));
     final seriesId = watch.seriesId;
     if (seriesId != null && seriesId.isNotEmpty) _seriesId = seriesId;
     final season = watch.seasonNumber;
@@ -403,6 +412,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     });
   }
 
+  /// Seek previews of the playing file. Without them the bubble shows the
+  /// time only.
+  Future<void> _loadTrickplay(ApiClient client, PrairieSession session, String contentId, WatchDetail watch) async {
+    final fileId = _playbackSession?.mediaFileId ?? widget.launch.fileId;
+    if (selectFileVersion(watch, fileId)?.trickplayAvailable != true) return;
+    try {
+      final trickplay = await fetchWatchTrickplay(client, session, contentId, fileId);
+      if (!mounted) return;
+      setState(() {
+        _trickplay = trickplay;
+        _trickplayFileId = fileId;
+      });
+    } catch (e) {
+      debugPrint('prairie.player_screen: seek previews unavailable: $e');
+    }
+  }
+
   void _showSeekPreview(Duration time) {
     _seekPreviewHideTimer?.cancel();
     _seekPreviewTime = time;
@@ -413,11 +439,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   TrickplayInfo? get _activeTrickplay {
+    final fileId = _playbackSession?.mediaFileId ?? widget.launch.fileId;
+    if (_trickplay != null && _trickplayFileId == fileId) return _trickplay;
     final watch = widget.launch.watch;
     if (watch == null) return null;
-    final fileId = _playbackSession?.mediaFileId ?? widget.launch.fileId;
-    return selectFileVersion(watch, fileId)?.trickplay ??
-        (watch.versions.isNotEmpty ? watch.versions.first.trickplay : null);
+    return trickplayForFile(watch, fileId);
   }
 
   void _showControls({bool focusPlay = false}) {
@@ -498,6 +524,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       if (!horizontal) return KeyEventResult.ignored;
       // Releasing ends the hold, so the next press starts at the small step.
       _scrubHeldSince = null;
+      if (_scrubTarget != null) _scheduleScrubCommit(_scrubCommitDelay);
       return KeyEventResult.handled;
     }
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -530,8 +557,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (duration != null && duration > Duration.zero && next > duration) next = duration;
     _showSeekPreview(next);
     setState(() => _scrubTarget = next);
+    _scheduleScrubCommit(_scrubHeldCommitDelay);
+  }
+
+  void _scheduleScrubCommit(Duration delay) {
     _scrubCommitTimer?.cancel();
-    _scrubCommitTimer = Timer(_scrubCommitDelay, _commitScrub);
+    _scrubCommitTimer = Timer(delay, _commitScrub);
   }
 
   void _commitScrub() {
@@ -1955,7 +1986,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             initialSubtitleLanguage: _subtitlePick ?? widget.launch.initialSubtitleLanguage,
             sleepDeadline: _sleepDeadline,
           ),
-          back: widget.back,
+          back: backAfterEpisodeChange(
+            widget.back,
+            from: widget.launch.contentId,
+            to: episode.contentId,
+            season: watch.seasonNumber ?? episode.seasonNumber,
+          ),
         ),
       );
     } catch (e, stack) {
@@ -2371,11 +2407,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   ],
                                 ),
                                 const Spacer(),
-                                Text(
-                                  widget.launch.title ?? '',
-                                  style: const TextStyle(fontFamily: 'Fraunces', fontSize: 20, color: PrairieColors.ink),
-                                ),
-                                const SizedBox(height: 12),
                                 Row(
                                   children: [
                                     Text(_formatDuration(_position), style: const TextStyle(color: PrairieColors.muted)),

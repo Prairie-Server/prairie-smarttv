@@ -2,6 +2,7 @@ import '../models/auth.dart';
 import '../models/library.dart';
 import '../models/watch_detail.dart' show idFromJson;
 import 'api_client.dart';
+import 'catalog_api.dart' show isEbookType;
 
 /// Mirrors `fetchLibraries` from src/api/libraries.ts. Response caching
 /// (`cachedRequest`/`CACHE_TTL_MS`) isn't ported yet — see `requestCache.ts`
@@ -29,7 +30,7 @@ Future<List<Library>> fetchLibraries(ApiClient client, PrairieSession session) a
 
   // v2 library ids are opaque strings; Prairie's are integers, and a library
   // without one can't be browsed, so it is dropped.
-  return raw.cast<Map<String, dynamic>>().where((m) => idFromJson(m['id']) != null).map((m) {
+  return raw.cast<Map<String, dynamic>>().where((m) => idFromJson(m['id']) != null && !isEbookType(m['type'] as String)).map((m) {
     return Library(
       id: idFromJson(m['id'])!,
       name: m['name'] as String,

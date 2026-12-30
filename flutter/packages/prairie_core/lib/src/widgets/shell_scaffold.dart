@@ -43,7 +43,7 @@ class ShellScaffold extends ConsumerWidget {
       },
       child: Scaffold(
       appBar: ShellNav(
-        tabs: visibleShellTabs(libraries: libraries, liveTv: liveTvAvailable, active: active),
+        tabs: visibleShellTabs(libraries: libraries, liveTv: liveTvAvailable, requests: requestsAvailable, active: active),
         active: active,
         profileName: session.profileName,
         profileAvatarUrl: session.profileAvatarUrl,
@@ -52,9 +52,6 @@ class ShellScaffold extends ConsumerWidget {
         onHistory: () => ref.read(routeProvider.notifier).go(
           CatalogPageRoute(title: 'History', source: CatalogPageSource.history, back: ref.read(routeProvider)),
         ),
-        onRequests: requestsAvailable
-            ? () => ref.read(routeProvider.notifier).go(RequestsRoute(back: ref.read(routeProvider)))
-            : null,
         onSettings: () => ref.read(routeProvider.notifier).go(SettingsRoute(back: ref.read(routeProvider))),
         onSwitchServer: () => ref.read(routeProvider.notifier).go(ServersRoute.switchServer),
         onSignOut: () => requestSignOut(context, ref),

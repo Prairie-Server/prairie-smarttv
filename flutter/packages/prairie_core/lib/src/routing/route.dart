@@ -147,7 +147,14 @@ class LiveTvPlayerRoute extends Route {
 }
 
 class DetailRoute extends Route {
-  const DetailRoute({required this.contentId, this.seed, required this.back, this.fromMoreLikeThis = false});
+  const DetailRoute({
+    required this.contentId,
+    this.seed,
+    required this.back,
+    this.fromMoreLikeThis = false,
+    this.season,
+    this.restoreEpisodeId,
+  });
 
   final String contentId;
   final CatalogItem? seed;
@@ -156,6 +163,35 @@ class DetailRoute extends Route {
   /// Opened from another detail page's More like this rail. [back] is then
   /// the title the chain started from; see [moreLikeThisRoute].
   final bool fromMoreLikeThis;
+
+  /// The season a series page opens on; null (or gone) means its first.
+  final int? season;
+
+  /// When returning from an episode's page, focus that episode.
+  final String? restoreEpisodeId;
+}
+
+/// Where leaving the player goes once it moved on from episode [from] to
+/// episode [to] (Next, Previous, autoplay). An episode's page follows to the
+/// new episode, and the series behind it reopens there too; any other [back]
+/// stays as it is.
+Route backAfterEpisodeChange(Route back, {required String? from, required String to, int? season}) {
+  if (back is! DetailRoute || back.contentId != from) return back;
+  final series = back.back;
+  return DetailRoute(
+    contentId: to,
+    back: series is DetailRoute && series.restoreEpisodeId == from
+        ? DetailRoute(
+            contentId: series.contentId,
+            seed: series.seed,
+            back: series.back,
+            fromMoreLikeThis: series.fromMoreLikeThis,
+            season: season ?? series.season,
+            restoreEpisodeId: to,
+          )
+        : series,
+    fromMoreLikeThis: back.fromMoreLikeThis,
+  );
 }
 
 /// Where picking [item] from [current]'s More like this rail goes, or null
@@ -189,18 +225,15 @@ class BoxSetRoute extends Route {
   BoxSetRoute withRestore(String contentId) => BoxSetRoute(boxSet: boxSet, back: back, restoreContentId: contentId);
 }
 
-/// The Requests hub: the viewer's requests, then the server's Discover
-/// rows. Opened from the profile menu.
+/// The Discover tab: the viewer's requests, then the server's Discover rows.
 class RequestsRoute extends Route {
-  const RequestsRoute({required this.back, this.restoreKey});
-
-  final Route back;
+  const RequestsRoute({this.restoreKey});
 
   /// When returning from a title or a row, focus the card (a
   /// [RequestTitle.key]) or the row's See all card (`row:` plus its key).
   final String? restoreKey;
 
-  RequestsRoute withRestore(String key) => RequestsRoute(back: back, restoreKey: key);
+  RequestsRoute withRestore(String key) => RequestsRoute(restoreKey: key);
 }
 
 /// A Discover row's See all page, paged from
@@ -335,6 +368,7 @@ ShellTab? shellTabFor(Route route) => switch (route) {
   LiveTvRoute() => ShellTab.livetv,
   CalendarRoute() => ShellTab.calendar,
   ForYouRoute() => ShellTab.forYou,
+  RequestsRoute() => ShellTab.requests,
   _ => null,
 };
 
@@ -347,6 +381,7 @@ Route routeForShellTab(ShellTab tab) => switch (tab) {
   ShellTab.music => const LibrariesRoute(type: LibraryTabType.music),
   ShellTab.audiobooks => const LibrariesRoute(type: LibraryTabType.audiobooks),
   ShellTab.forYou => const ForYouRoute(),
+  ShellTab.requests => const RequestsRoute(),
   ShellTab.calendar => const CalendarRoute(),
   ShellTab.livetv => const LiveTvRoute(),
 };

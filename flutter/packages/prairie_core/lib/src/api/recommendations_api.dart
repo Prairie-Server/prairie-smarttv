@@ -1,7 +1,7 @@
 import '../models/auth.dart';
 import '../models/catalog_item.dart';
 import 'api_client.dart';
-import 'catalog_api.dart' show catalogItemFromJson;
+import 'catalog_api.dart' show catalogItemsFromJson;
 
 ApiClientOptions _sessionOptions(PrairieSession session) => ApiClientOptions(
   serverUrl: session.serverUrl,
@@ -11,10 +11,7 @@ ApiClientOptions _sessionOptions(PrairieSession session) => ApiClientOptions(
   profileToken: session.profileToken,
 );
 
-List<CatalogItem> _cards(Object? items) => (items as List<dynamic>? ?? [])
-    .map((j) => catalogItemFromJson(j as Map<String, dynamic>))
-    .where((c) => c.contentId.isNotEmpty)
-    .toList();
+List<CatalogItem> _cards(Object? items) => catalogItemsFromJson(items).where((c) => c.contentId.isNotEmpty).toList();
 
 /// Mirrors `SimilarItemsResult` from src/api/recommendations.ts. `refs`
 /// (raw media_item_id/score/reason, for servers that don't hydrate cards)

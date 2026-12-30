@@ -62,6 +62,21 @@ void main() {
     expect(limits, ['20', null]);
   });
 
+  test('drops ebooks, and a row of nothing else', () async {
+    final client = _clientWith(
+      (_) => jsonResponse(
+        '{"sections":['
+        '{"id":"books","section_type":"recently_added","title":"New eBooks","items":[{"content_id":"b","title":"b","type":"ebook"}]},'
+        '{"id":"mixed","section_type":"watched","title":"Watched","items":[{"content_id":"b","title":"b","type":"ebook"},${_card('m')}]},'
+        '{"id":"empty","section_type":"recently_added","title":"New","items":[]}]}',
+        200,
+      ),
+    );
+    final sections = await fetchHomeSections(client, _session);
+    expect(sections.map((s) => s.id), ['mixed', 'empty']);
+    expect(sections.first.items.single.contentId, 'm');
+  });
+
   test('reads again without item_limit when the server rejects it', () async {
     final limits = <String?>[];
     final client = _clientWith((o) {
