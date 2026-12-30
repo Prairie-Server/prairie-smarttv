@@ -3,6 +3,24 @@ import 'package:flutter/material.dart' hide Route;
 import 'package:flutter/services.dart';
 import 'package:prairie_core/prairie_core.dart';
 
+/// Scrolls the page so [context]'s widget sits mid-screen. Focus alone scrolls a
+/// widget only just into view, which cuts its outline off at the screen edge.
+/// Does nothing inside a horizontal rail, where [MediaRow] centers the row.
+void centerOnPage(BuildContext context) {
+  // After the focus traversal's own jump, which would undo this.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!context.mounted) return;
+    final scrollable = Scrollable.maybeOf(context);
+    if (scrollable == null || axisDirectionToAxis(scrollable.axisDirection) == Axis.horizontal) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  });
+}
+
 /// A titled horizontal scroll rail of cards. Mirrors MediaRow.tsx.
 class MediaRow<T> extends StatelessWidget {
   const MediaRow({
@@ -14,6 +32,7 @@ class MediaRow<T> extends StatelessWidget {
     this.escapeUpFocusNode,
     this.cacheExtent,
     this.trailing,
+    this.centerOnFocus = true,
   });
 
   final String title;
@@ -31,6 +50,16 @@ class MediaRow<T> extends StatelessWidget {
 
   /// A card after the items, such as a capped row's Explore all card.
   final Widget? trailing;
+
+  /// Scrolls the page to center the whole row when focus enters it. Focus alone
+  /// only scrolls the card into view, which can leave the title under the nav
+  /// bar or the card's outline cut off at the screen edge.
+  final bool centerOnFocus;
+
+  void _onFocusChange(BuildContext context, bool hasFocus) {
+    // The rail's own scroll position is below [context], so only the page moves.
+    if (hasFocus && centerOnFocus) centerOnPage(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +84,7 @@ class MediaRow<T> extends StatelessWidget {
             // vertical page (detail hero / previous rail), not get trapped.
             child: Focus(
               canRequestFocus: false,
+              onFocusChange: (hasFocus) => _onFocusChange(context, hasFocus),
               onKeyEvent: (node, event) {
                 if (event is! KeyDownEvent) return KeyEventResult.ignored;
                 if (event.logicalKey != LogicalKeyboardKey.arrowUp &&

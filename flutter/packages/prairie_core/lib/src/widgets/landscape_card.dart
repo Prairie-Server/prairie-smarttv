@@ -56,10 +56,7 @@ class _LandscapeCardState extends State<LandscapeCard> {
             decoration: BoxDecoration(
               color: PrairieColors.bgElevated.withValues(alpha: 0.72),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: _focused ? prairieCardFocusOutline : PrairieColors.ink.withValues(alpha: 0.1),
-                width: _focused ? prairieCardFocusOutlineWidth : 1,
-              ),
+              border: prairieCardBorder(focused: _focused),
               boxShadow: _focused ? prairieCardFocusShadow : null,
             ),
             child: ClipRRect(

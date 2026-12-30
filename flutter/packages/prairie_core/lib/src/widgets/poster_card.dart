@@ -53,7 +53,10 @@ class _PosterCardState extends State<PosterCard> {
         onTap: widget.onTap,
         focusNode: widget.focusNode,
         autofocus: widget.autofocus,
-        onFocusChange: (value) => setState(() => _focused = value),
+        onFocusChange: (value) {
+          setState(() => _focused = value);
+          if (value) centerOnPage(context);
+        },
         borderRadius: BorderRadius.circular(16),
         focusColor: Colors.transparent,
         splashFactory: NoSplash.splashFactory,
@@ -65,10 +68,7 @@ class _PosterCardState extends State<PosterCard> {
             decoration: BoxDecoration(
               color: PrairieColors.bgSoft.withValues(alpha: 0.72),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: _focused ? prairieCardFocusOutline : PrairieColors.ink.withValues(alpha: 0.1),
-                width: _focused ? prairieCardFocusOutlineWidth : 1,
-              ),
+              border: prairieCardBorder(focused: _focused),
               boxShadow: _focused ? prairieCardFocusShadow : null,
             ),
             child: ClipRRect(
