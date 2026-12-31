@@ -1,5 +1,12 @@
 include: package:flutter_lints/flutter.yaml
 
+linter:
+  rules:
+    # Unreleased streams keep their listeners alive after a screen closes.
+    # Fix by cancelling the subscription, or closing the sink, in dispose().
+    - cancel_subscriptions
+    - close_sinks
+
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
 

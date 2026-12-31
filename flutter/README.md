@@ -103,6 +103,11 @@ cd prairie_tizen && flutter pub get && flutter analyze
 bash flutter/scripts/validate-package-layout.sh
 ```
 
+`flutter analyze --fatal-infos` runs in CI on every package. Besides the usual Flutter lints it fails
+on a stream subscription that is never cancelled (`cancel_subscriptions`) and a stream controller or
+other sink that is never closed (`close_sinks`). Release them in `dispose()` rather than ignoring the
+lint.
+
 ## Building & deploying
 
 ### Tizen TV

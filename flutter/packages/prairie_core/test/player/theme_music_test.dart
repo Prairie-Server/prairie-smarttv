@@ -36,7 +36,11 @@ class _FakeOutput implements ThemeAudioOutput {
   Stream<void> get failed => _failed.stream;
 
   @override
-  Future<void> dispose() async => disposed = true;
+  Future<void> dispose() async {
+    disposed = true;
+    unawaited(_ended.close());
+    unawaited(_failed.close());
+  }
 }
 
 ThemeSongSet _set(String owner, [String theme = 't1']) =>
