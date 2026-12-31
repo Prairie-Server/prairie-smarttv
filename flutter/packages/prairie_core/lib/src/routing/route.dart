@@ -77,7 +77,7 @@ class LibrariesRoute extends Route {
 }
 
 class LibraryRoute extends Route {
-  const LibraryRoute({required this.library, required this.tab, this.restoreContentId});
+  const LibraryRoute({required this.library, required this.tab, this.restoreContentId, this.restorePosition});
 
   final Library library;
 
@@ -86,6 +86,10 @@ class LibraryRoute extends Route {
 
   /// When returning from item details, focus the card with this content id.
   final String? restoreContentId;
+
+  /// Where that card was in the title-sorted list, which may be far past the
+  /// first page.
+  final int? restorePosition;
 }
 
 class CollectionsRoute extends Route {

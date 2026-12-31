@@ -53,7 +53,10 @@ class _PosterCardState extends State<PosterCard> {
         onTap: widget.onTap,
         focusNode: widget.focusNode,
         autofocus: widget.autofocus,
-        onFocusChange: (value) => setState(() => _focused = value),
+        onFocusChange: (value) {
+          setState(() => _focused = value);
+          if (value) centerOnPage(context);
+        },
         borderRadius: BorderRadius.circular(16),
         focusColor: Colors.transparent,
         splashFactory: NoSplash.splashFactory,
@@ -65,10 +68,7 @@ class _PosterCardState extends State<PosterCard> {
             decoration: BoxDecoration(
               color: PrairieColors.bgSoft.withValues(alpha: 0.72),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: _focused ? prairieCardFocusOutline : PrairieColors.ink.withValues(alpha: 0.1),
-                width: _focused ? prairieCardFocusOutlineWidth : 1,
-              ),
+              border: prairieCardBorder(focused: _focused),
               boxShadow: _focused ? prairieCardFocusShadow : null,
             ),
             child: ClipRRect(
@@ -209,6 +209,16 @@ class PosterFallback extends StatelessWidget {
   }
 }
 
+/// The spacing every poster grid shares.
+const posterGridPadding = EdgeInsets.fromLTRB(28, 28, 28, 32);
+const posterGridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+  maxCrossAxisExtent: 160,
+  // The poster at its widest, a two-line title and the subtitle.
+  mainAxisExtent: 324,
+  crossAxisSpacing: 16,
+  mainAxisSpacing: 20,
+);
+
 /// A responsive poster grid (Libraries/Collections/Search results). Mirrors
 /// PosterGrid.tsx's CSS grid layout.
 class PosterGrid extends StatefulWidget {
@@ -281,13 +291,6 @@ class _PosterGridState extends State<PosterGrid> {
     final restoreIndex = restoreId == null ? -1 : widget.items.indexWhere((item) => item.contentId == restoreId);
     if (restoreIndex >= 0) _applyRestoreFocus();
 
-    const padding = EdgeInsets.fromLTRB(28, 28, 28, 32);
-    const gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: 160,
-      mainAxisExtent: 300,
-      crossAxisSpacing: 16,
-      mainAxisSpacing: 20,
-    );
     Widget card(BuildContext context, int index) {
       final item = widget.items[index];
       final isRestore = index == restoreIndex;
@@ -310,8 +313,8 @@ class _PosterGridState extends State<PosterGrid> {
     if (header == null && footer == null) {
       return GridView.builder(
         clipBehavior: Clip.none,
-        padding: padding,
-        gridDelegate: gridDelegate,
+        padding: posterGridPadding,
+        gridDelegate: posterGridDelegate,
         itemCount: widget.items.length,
         itemBuilder: card,
       );
@@ -321,8 +324,8 @@ class _PosterGridState extends State<PosterGrid> {
       slivers: [
         if (header != null) SliverToBoxAdapter(child: header),
         SliverPadding(
-          padding: padding,
-          sliver: SliverGrid.builder(gridDelegate: gridDelegate, itemCount: widget.items.length, itemBuilder: card),
+          padding: posterGridPadding,
+          sliver: SliverGrid.builder(gridDelegate: posterGridDelegate, itemCount: widget.items.length, itemBuilder: card),
         ),
         if (footer != null) SliverToBoxAdapter(child: footer),
       ],

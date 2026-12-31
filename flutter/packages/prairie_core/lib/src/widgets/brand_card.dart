@@ -62,10 +62,7 @@ class _BrandCardState extends State<BrandCard> {
                   colors: [Color(from ?? 0xFF2A2F3A), Color(to ?? from ?? 0xFF14171F)],
                 ),
                 borderRadius: radius,
-                border: Border.all(
-                  color: _focused ? prairieCardFocusOutline : PrairieColors.ink.withValues(alpha: 0.1),
-                  width: _focused ? prairieCardFocusOutlineWidth : 1,
-                ),
+                border: prairieCardBorder(focused: _focused),
                 boxShadow: _focused ? prairieCardFocusShadow : null,
               ),
               child: Center(

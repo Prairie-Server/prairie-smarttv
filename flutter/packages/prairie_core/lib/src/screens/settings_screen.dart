@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Route;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prairie_core/prairie_core.dart';
+import 'package:prairie_core/src/widgets/qr_link_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum _Section { servers, playback, display, subtitles, about }
@@ -624,13 +625,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   List<Widget> _aboutSection() {
     final identity = ref.watch(clientIdentityProvider);
+    final update = ref.watch(appUpdateStatusProvider);
+    final status = update.valueOrNull;
+    final version = status?.currentVersion ?? stampedAppVersion;
     return [
       const Text('About', style: TextStyle(color: PrairieColors.ink, fontFamily: 'Fraunces', fontSize: 22)),
       const SizedBox(height: 16),
       // Play method is shown once, under Diagnostics.
       _SettingsRow(label: 'Client', value: identity.deviceName),
+      const SizedBox(height: 10),
+      _SettingsRow(label: 'Version', value: version.isEmpty ? 'Development build' : version),
+      const SizedBox(height: 10),
+      _SettingsRow(label: 'Update status', value: _updateLabel(update)),
+      const SizedBox(height: 10),
+      _SettingsRow(label: 'Latest version', value: status?.latestVersion ?? '—'),
+      const SizedBox(height: 10),
+      _SettingsRow(
+        label: 'Changelog',
+        hint: 'What changed in each release',
+        value: 'Show link',
+        onTap: () => showQrLinkDialog(
+          context,
+          title: 'Changelog',
+          message: 'Scan the code to read the release notes on your phone.',
+          url: status?.url ?? AppUpdateChecker.releasesUrl,
+        ),
+      ),
     ];
   }
+
+  String _updateLabel(AsyncValue<AppUpdateStatus> update) => switch (update.valueOrNull?.state) {
+    AppUpdateState.upToDate => 'Up to date',
+    AppUpdateState.available => 'Update available',
+    AppUpdateState.unavailable => "Couldn't check for updates",
+    AppUpdateState.disabled => 'Not checked in development builds',
+    null => update.hasError ? "Couldn't check for updates" : 'Checking…',
+  };
 
   String _performanceLabel(PerformanceMode mode) => switch (mode) {
     PerformanceMode.auto => 'Auto',

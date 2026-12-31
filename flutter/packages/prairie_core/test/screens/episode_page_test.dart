@@ -185,4 +185,33 @@ void main() {
     expect(find.textContaining('Story 1-3'), findsNothing);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'detail-restored-episode');
   });
+
+  testWidgets('an episode page shows the season poster, as episodes rarely have their own', (tester) async {
+    await _open(
+      tester,
+      const DetailRoute(contentId: 's2e3', back: HomeRoute()),
+      FakeHttpAdapter((o) {
+        if (o.uri.path != '/api/v2/catalog/items/s2e3') return _server(o);
+        return jsonResponse(
+          jsonEncode({
+            ..._episode(2, 3),
+            'poster_url': '',
+            'backdrop_url': '/img/backdrop.jpg',
+            'season_poster_url': '/img/season.jpg',
+            'series_poster_url': '/img/series.jpg',
+          }),
+          200,
+        );
+      }),
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final shown = [
+      for (final image in tester.widgetList<Image>(find.byType(Image)))
+        if (image.image case ResizeImage(imageProvider: NetworkImage(:final url))) Uri.parse(url).path,
+    ];
+    expect(shown, contains('/img/season.jpg'));
+  });
 }

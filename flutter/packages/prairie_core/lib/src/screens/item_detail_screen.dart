@@ -865,6 +865,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                     const Center(child: PrairieLoadingIndicator())
                   else
                     GridView.builder(
+                      clipBehavior: Clip.none,
+                      padding: EdgeInsets.zero,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -1613,7 +1615,10 @@ class _EpisodeCardState extends State<_EpisodeCard> {
       focusNode: widget.focusNode,
       onTap: widget.onTap,
       borderRadius: BorderRadius.circular(12),
-      onFocusChange: (value) => setState(() => _focused = value),
+      onFocusChange: (value) {
+        setState(() => _focused = value);
+        if (value) centerOnPage(context);
+      },
       // The theme's default focusColor (a light amber overlay) would
       // otherwise paint on top of the outline below.
       focusColor: Colors.transparent,
@@ -1625,7 +1630,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _focused ? prairieCardFocusOutline : Colors.transparent, width: prairieCardFocusOutlineWidth),
+            border: prairieCardBorder(focused: _focused, resting: Colors.transparent),
             boxShadow: _focused ? prairieCardFocusShadow : null,
           ),
           child: Column(
