@@ -1,7 +1,8 @@
 import 'package:prairie_core/src/api/catalog_api.dart';
 
 /// One card in a title page's Trailers & Extras rail: a local extra that
-/// plays in Prairie, or a provider video that opens in YouTube. Mirrors
+/// plays in Prairie, or a provider video that opens in YouTube unless the
+/// server downloaded it. Mirrors
 /// Android's and Apple's `TrailerRailEntry`.
 sealed class TrailerRailEntry {
   const TrailerRailEntry();
@@ -87,11 +88,12 @@ String youTubeThumbnailUrl(String siteKey) => 'https://i.ytimg.com/vi/${Uri.enco
 /// (Android #600).
 String youTubeWatchUrl(String siteKey) => 'https://www.youtube.com/watch?v=${Uri.encodeQueryComponent(siteKey)}';
 
-/// The line under a card's title: `YouTube` for a remote video, the runtime
-/// for a local extra (`m:ss` or `h:mm:ss`), or null when unknown.
+/// The line under a card's title: `YouTube` for a video that opens there, the
+/// runtime for a local extra (`m:ss` or `h:mm:ss`), or null when unknown.
+/// A downloaded video plays here and has no known runtime.
 String? trailerRailSecondaryLine(TrailerRailEntry entry) {
   return switch (entry) {
-    YouTubeTrailerEntry() => 'YouTube',
+    YouTubeTrailerEntry(:final video) => video.downloaded ? null : 'YouTube',
     LocalTrailerEntry(:final extra) => _clock(extra.durationSeconds),
   };
 }

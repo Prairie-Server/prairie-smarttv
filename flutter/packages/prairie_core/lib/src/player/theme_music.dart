@@ -62,6 +62,13 @@ class ThemeMusicController {
   final _subscriptions = <StreamSubscription<void>>[];
   Timer? _fade;
 
+  /// The outputs still closing. Whoever needs the decoder waits for these
+  /// even when an earlier, unawaited [stop] started closing them.
+  final _closing = <Future<void>>{};
+
+  /// A player that never finishes closing holds up the next one only this long.
+  static const closeTimeout = Duration(seconds: 5);
+
   /// Bumped by every load and stop; a callback or grant from an older one is
   /// ignored.
   int _generation = 0;
@@ -117,10 +124,17 @@ class ThemeMusicController {
     final output = _output;
     _output = null;
     if (output != null) {
-      try {
-        await output.dispose();
-      } catch (_) {}
+      final closing = _close(output);
+      _closing.add(closing);
+      unawaited(closing.whenComplete(() => _closing.remove(closing)));
     }
+    if (_closing.isNotEmpty) await Future.wait(_closing);
+  }
+
+  Future<void> _close(ThemeAudioOutput output) async {
+    try {
+      await output.dispose().timeout(closeTimeout);
+    } catch (_) {}
   }
 
   Future<void> _load() async {

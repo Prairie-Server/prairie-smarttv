@@ -39,6 +39,16 @@ void main() {
     expect(rail[2].thumbnailUrl, 'https://i.ytimg.com/vi/abc/hqdefault.jpg');
   });
 
+  test('a downloaded video plays here, so its card does not say YouTube', () {
+    final detail = _detail({
+      'videos': [
+        {'site': 'YouTube', 'site_key': 'abc', 'kind': 'trailer', 'downloaded': true},
+        {'site': 'YouTube', 'site_key': 'def', 'kind': 'trailer'},
+      ],
+    });
+    expect(trailerRailEntries(detail).map(trailerRailSecondaryLine), [null, 'YouTube']);
+  });
+
   test('a title without extras or videos has no rail', () {
     expect(trailerRailEntries(_detail({})), isEmpty);
   });

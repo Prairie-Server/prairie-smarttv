@@ -19,6 +19,7 @@ import 'screens/item_detail_screen.dart';
 import 'screens/libraries_screen.dart';
 import 'screens/library_browse_screen.dart';
 import 'screens/live_tv_player_screen.dart';
+import 'screens/trailer_player_screen.dart';
 import 'screens/live_tv_screen.dart';
 import 'screens/manual_server_screen.dart';
 import 'screens/notifications_screen.dart';
@@ -145,6 +146,8 @@ class AppRoot extends ConsumerWidget {
       ForYouRoute(:final restoreContentId) => ForYouScreen(restoreContentId: restoreContentId),
       LiveTvRoute(:final tab, :final restoreChannelId) => LiveTvScreen(initialTab: tab, restoreChannelId: restoreChannelId),
       LiveTvPlayerRoute(:final channel, :final back) => LiveTvPlayerScreen(channel: channel, back: back),
+      TrailerPlayerRoute(:final contentId, :final video, :final back) =>
+          TrailerPlayerScreen(contentId: contentId, video: video, back: back),
       // Keyed by title: a More like this pick, or Back to the title a chain
       // started from, loads that title instead of keeping the last one.
       final DetailRoute page => ItemDetailScreen(

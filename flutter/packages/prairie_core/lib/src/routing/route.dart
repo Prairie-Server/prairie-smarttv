@@ -1,4 +1,5 @@
 import 'package:prairie_core/src/api/box_sets_api.dart';
+import 'package:prairie_core/src/api/catalog_api.dart' show ItemVideo;
 import 'package:prairie_core/src/api/requests_api.dart';
 
 import '../models/auth.dart';
@@ -184,6 +185,15 @@ class LiveTvPlayerRoute extends Route {
   const LiveTvPlayerRoute({required this.channel, required this.back});
 
   final LiveTvChannel channel;
+  final Route back;
+}
+
+/// Plays [video], a trailer the server downloaded for [contentId].
+class TrailerPlayerRoute extends Route {
+  const TrailerPlayerRoute({required this.contentId, required this.video, required this.back});
+
+  final String contentId;
+  final ItemVideo video;
   final Route back;
 }
 

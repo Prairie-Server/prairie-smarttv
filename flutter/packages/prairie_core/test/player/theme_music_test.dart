@@ -11,6 +11,9 @@ class _FakeOutput implements ThemeAudioOutput {
   final _failed = StreamController<void>.broadcast(sync: true);
   bool started = false;
   bool disposed = false;
+
+  /// Holds [dispose] open until completed.
+  Completer<void>? closing;
   int replays = 0;
   final volumes = <double>[];
 
@@ -40,6 +43,7 @@ class _FakeOutput implements ThemeAudioOutput {
     disposed = true;
     unawaited(_ended.close());
     unawaited(_failed.close());
+    await closing?.future;
   }
 }
 
@@ -111,6 +115,20 @@ void main() {
     await settle();
     await controller.stop();
     expect(outputs.single.disposed, isTrue);
+  });
+
+  test('a second stop still waits for the player to close', () async {
+    controller.select(_set('m1'), loop: false);
+    await settle();
+    final closing = outputs.single.closing = Completer<void>();
+    unawaited(controller.stop());
+    var stopped = false;
+    unawaited(controller.stop().then((_) => stopped = true));
+    await settle();
+    expect(stopped, isFalse);
+    closing.complete();
+    await settle();
+    expect(stopped, isTrue);
   });
 
   test('a grant that arrives after a stop is dropped', () async {

@@ -404,7 +404,15 @@ class ItemExtra {
 /// A provider video of a title (v2 `ItemVideoInfo`): trailers and clips,
 /// usually on YouTube.
 class ItemVideo {
-  const ItemVideo({required this.site, required this.siteKey, this.name, this.kind = '', this.isOfficial = false, this.language});
+  const ItemVideo({
+    required this.site,
+    required this.siteKey,
+    this.name,
+    this.kind = '',
+    this.isOfficial = false,
+    this.language,
+    this.downloaded = false,
+  });
 
   /// The hosting site as the provider names it, e.g. `YouTube`.
   final String site;
@@ -416,6 +424,9 @@ class ItemVideo {
   final bool isOfficial;
   final String? language;
 
+  /// The server has its own copy, which plays here instead of in YouTube.
+  final bool downloaded;
+
   factory ItemVideo.fromJson(Map<String, dynamic> json) => ItemVideo(
     site: json['site'] as String? ?? '',
     siteKey: json['site_key'] as String? ?? '',
@@ -423,6 +434,7 @@ class ItemVideo {
     kind: json['kind'] as String? ?? '',
     isOfficial: json['is_official'] as bool? ?? false,
     language: json['language'] as String?,
+    downloaded: json['downloaded'] as bool? ?? false,
   );
 }
 
