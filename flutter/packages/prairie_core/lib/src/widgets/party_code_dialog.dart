@@ -121,11 +121,14 @@ class _PartyCodeDialogState extends State<PartyCodeDialog> {
                       child: SizedBox(
                         width: 48,
                         height: 44,
-                        child: TextButton(
+                        child: InkWell(
                           autofocus: character == partyCodeAlphabet[0],
-                          style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: PrairieColors.ink),
-                          onPressed: () => _type(character),
-                          child: Text(character, style: const TextStyle(fontSize: 20)),
+                          borderRadius: BorderRadius.circular(8),
+                          focusColor: PrairieColors.amber.withValues(alpha: 0.35),
+                          onTap: () => _type(character),
+                          child: Center(
+                            child: Text(character, style: const TextStyle(fontSize: 20, color: PrairieColors.ink)),
+                          ),
                         ),
                       ),
                     ),
@@ -134,12 +137,21 @@ class _PartyCodeDialogState extends State<PartyCodeDialog> {
           ],
         ),
         actions: [
-          TextButton(onPressed: _code.isEmpty || _busy ? null : _delete, child: const Text('Delete')),
-          TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
+          TextButton.icon(
+            onPressed: _code.isEmpty || _busy ? null : _delete,
+            icon: const Icon(Icons.backspace_outlined),
+            label: const Text('Delete'),
+          ),
+          TextButton.icon(
+            onPressed: _busy ? null : () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+            label: const Text('Cancel'),
+          ),
+          ElevatedButton.icon(
             focusNode: _joinFocus,
             onPressed: complete && !_busy ? _join : null,
-            child: Text(_busy ? 'Joining…' : 'Join party'),
+            icon: const Icon(Icons.login),
+            label: Text(_busy ? 'Joining…' : 'Join party'),
           ),
         ],
       ),
