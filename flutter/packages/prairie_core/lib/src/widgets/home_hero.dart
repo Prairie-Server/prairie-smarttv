@@ -145,13 +145,15 @@ class _HomeHeroState extends State<HomeHero> {
                           label: const Text('More Info'),
                         ),
                         if (len > 1) ...[
-                          OutlinedButton(
+                          OutlinedButton.icon(
                             onPressed: () => widget.onIndexChange((safeIndex - 1 + len) % len),
-                            child: const Text('Prev'),
+                            icon: const Icon(Icons.arrow_back),
+                            label: const Text('Prev'),
                           ),
-                          OutlinedButton(
+                          OutlinedButton.icon(
                             onPressed: () => widget.onIndexChange((safeIndex + 1) % len),
-                            child: const Text('Next'),
+                            icon: const Icon(Icons.arrow_forward),
+                            label: const Text('Next'),
                           ),
                         ],
                       ],

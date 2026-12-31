@@ -116,11 +116,16 @@ class _RequestSeasonsDialogState extends State<_RequestSeasonsDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        ElevatedButton(
+        TextButton.icon(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.close),
+          label: const Text('Cancel'),
+        ),
+        ElevatedButton.icon(
           autofocus: _choices.isEmpty,
           onPressed: canSend ? () => Navigator.pop(context, RequestSeasonsPick(toSend)) : null,
-          child: Text(widget.confirmLabel),
+          icon: const Icon(Icons.add),
+          label: Text(widget.confirmLabel),
         ),
       ],
     );

@@ -8,6 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prairie_core/prairie_core.dart';
 import 'package:prairie_core/src/lib/detail_metadata.dart';
+import 'package:prairie_core/src/state/watch_party_provider.dart';
+import 'package:prairie_core/src/watch_party/party_rules.dart';
+import 'package:prairie_core/src/watch_party/room_playback_binding.dart';
+import 'package:prairie_core/src/watch_party/watch_party_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _progressIntervalMs = 10000;
@@ -247,8 +251,24 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Timer? _sleepTicker;
 
   String? get _contentId => widget.launch.contentId ?? widget.launch.watch?.contentId;
-  EpisodeRef? get _previousEpisode => _contentId == null ? null : _series?.previousOf(_contentId!);
-  EpisodeRef? get _nextEpisode => _contentId == null ? null : _series?.nextOf(_contentId!);
+
+  /// Opened for a Watch Party: the room decides what plays, when and where.
+  bool get _inRoom => widget.launch.roomRevision != null;
+
+  /// Redraws after the room changed playback state from outside this class.
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  WatchPartyController? _party;
+  RoomPlaybackBinding? _room;
+  ReceivedCommand? _roomCommand;
+  int _nativeSeeksInFlight = 0;
+
+  bool get _roomMaySeek => _party?.room?.maySeek ?? false;
+
+  EpisodeRef? get _previousEpisode => _inRoom || _contentId == null ? null : _series?.previousOf(_contentId!);
+  EpisodeRef? get _nextEpisode => _inRoom || _contentId == null ? null : _series?.nextOf(_contentId!);
 
   /// The source runtime, from the plan. Deliberately not the native duration:
   /// that is the remaining runtime for remux and the produced-so-far edge of
@@ -265,6 +285,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _seekFocus.addListener(_onControlFocusChanged);
     _playFocus.addListener(_onControlFocusChanged);
     _backFocus.addListener(_onControlFocusChanged);
+    _joinRoom();
     final sleepDeadline = widget.launch.sleepDeadline;
     if (sleepDeadline != null && sleepTimerRemaining(sleepDeadline, DateTime.now()) != null) {
       _startSleepTicker(sleepDeadline);
@@ -323,8 +344,56 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     }
   }
 
+  void _joinRoom() {
+    if (!_inRoom) return;
+    // Everyone waits, paused, for the room's first command.
+    _viewerPaused = true;
+    final party = ref.read(watchPartyProvider).controller;
+    if (party == null) return;
+    _party = party;
+    _room = RoomPlaybackBinding(
+      link: party,
+      player: _RoomPlayer(this),
+      onNotice: _onRoomNotice,
+      onChanged: () {
+        if (mounted && _room != null) setState(() {});
+      },
+    )..start();
+    party.addListener(_onPartyChanged);
+    _onPartyChanged();
+  }
+
+  void _leaveRoom() {
+    _party?.removeListener(_onPartyChanged);
+    final room = _room;
+    _room = null;
+    room?.dispose();
+  }
+
+  void _onPartyChanged() {
+    final room = _room;
+    if (room == null) return;
+    final command = _party?.command;
+    if (command != null && !identical(command, _roomCommand)) {
+      _roomCommand = command;
+      room.accept(command);
+    }
+    room.tick();
+    if (mounted) setState(() {});
+  }
+
+  void _onRoomNotice(RoomNotice notice) {
+    if (!mounted || _exiting) return;
+    _notify(switch (notice) {
+      RoomNotice.denied => 'Only the host can do that',
+      RoomNotice.reconnecting => 'Reconnecting to the party…',
+      RoomNotice.clockUnavailable => "Can't sync with the party yet",
+    });
+  }
+
   @override
   void dispose() {
+    _leaveRoom();
     _prepareCancel?.cancel();
     _positionSub?.cancel();
     _captionSub?.cancel();
@@ -499,7 +568,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     } else {
       _scheduleHideControls();
     }
-    final playing = _backend?.isPlaying ?? false;
+    final playing = _room != null ? !(_party?.room?.isPaused ?? true) : _backend?.isPlaying ?? false;
     switch (action) {
       case RemoteMediaAction.playPause:
         if (!repeat) unawaited(_togglePlayPause());
@@ -551,7 +620,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     final now = DateTime.now();
     final heldSince = repeat ? (_scrubHeldSince ??= now) : (_scrubHeldSince = now);
     final step = playerSeekHoldStep(now.difference(heldSince));
-    var next = (_scrubTarget ?? _position) + step * direction;
+    var next = (_scrubTarget ?? _shownPosition) + step * direction;
     final duration = _totalDuration;
     if (next < Duration.zero) next = Duration.zero;
     if (duration != null && duration > Duration.zero && next > duration) next = duration;
@@ -571,7 +640,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _scrubTarget = null;
     _scrubHeldSince = null;
     if (target == null || !mounted) return;
-    unawaited(_seekToPosition(target));
+    unawaited(_userSeek(target));
   }
 
   String? _sourceResolutionForFile(WatchDetail? detail, int fileId) {
@@ -599,7 +668,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // no-op (you're already playing it), so there's nothing meaningful left
     // to offer; hide the menu entirely rather than show a picker with one
     // inert entry.
-    if (!ref.read(tvCapabilitiesProvider).supportsHlsTranscode) return const [];
+    if (_inRoom || !ref.read(tvCapabilitiesProvider).supportsHlsTranscode) return const [];
     final fileId = _playbackSession?.mediaFileId ?? widget.launch.fileId;
     final nativeHeight = _sourceHeightForFile(widget.launch.watch, fileId);
     return buildQualityOptions(
@@ -686,7 +755,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
       ),
     );
-    if (choice == null || choice == activeId) return;
+    if (!mounted || choice == null || choice == activeId) return;
     // The viewer's own pick replaces any buffering step down.
     _qualityBeforeBufferingDrop = null;
     _hideBufferingPill();
@@ -838,8 +907,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       playMethod: prepared.session.playMethod,
       playbackSession: prepared.session,
     );
-    await backend.play();
-    _viewerPaused = false;
+    if (!_inRoom) {
+      await backend.play();
+      _viewerPaused = false;
+    } else if (!_viewerPaused) {
+      await backend.play();
+      // The room paused while the stream was starting.
+      if (_viewerPaused) await backend.pause();
+    }
     if (!mounted || _exiting || cancel.isCancelled) {
       await backend.dispose();
       await stopPlaybackSession(client, session, prepared.session.sessionId).catchError((_) {});
@@ -1186,7 +1261,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
       ),
     );
-    if (choice == null || choice == currentIndex) return;
+    if (!mounted || choice == null || choice == currentIndex) return;
     await _chooseAudio(choice, remember: true);
   }
 
@@ -1249,6 +1324,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           fileId: widget.launch.fileId,
           profileId: session.profileId,
           startPosition: widget.launch.startPositionSeconds,
+          // A party plays one file; another cut would drift from the room.
+          allowAlternateVersions: !_inRoom,
           forcedPlayMethod: forcedMethod,
           codecsVideo: deviceCaps.codecsVideo,
           codecsAudio: deviceCaps.codecsAudio,
@@ -1583,7 +1660,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
       ),
     );
-    if (choice == _selectedSubtitleTrackId) return;
+    if (!mounted || choice == _selectedSubtitleTrackId) return;
     await backend.selectSubtitleTrack(choice);
     var language = '';
     int? nativeOrdinal;
@@ -1630,6 +1707,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Future<void> _exit({Route? to}) async {
     if (_exiting) return;
     _exiting = true;
+    _leaveRoom();
     _prepareCancel?.cancel();
     final backend = _backend;
     _backend = null;
@@ -1693,10 +1771,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     if (prompt != null && !_introPromptIsUndo && intro != prompt) {
       _hideIntroPrompt(); // Seeked out of the intro.
     } else if (intro != null && prompt == null && !_resolvedMarkers.contains(intro.key) && _introOfferedKey != intro.key) {
-      switch (skip.introSkipMode) {
+      // Skipping moves the whole party, so in one it is always a choice.
+      final mode = _inRoom && skip.introSkipMode == IntroSkipMode.always ? IntroSkipMode.ask : skip.introSkipMode;
+      switch (mode) {
         case IntroSkipMode.never:
           _resolvedMarkers.add(intro.key);
         case IntroSkipMode.ask:
+          if (_inRoom && !_roomMaySeek) break;
           _introOfferedKey = intro.key;
           _showIntroPrompt(intro, undo: false);
         case IntroSkipMode.always:
@@ -1709,7 +1790,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
     for (final (kind, auto) in [(MarkerKind.recap, skip.autoSkipRecap), (MarkerKind.credits, skip.autoSkipCredits)]) {
       final region = activeMarker(_markers, kind, t, except: _resolvedMarkers);
-      if (!auto || region == null) continue;
+      if (_inRoom || !auto || region == null) continue;
       _resolvedMarkers.add(region.key);
       _skipTo(region.end);
       return;
@@ -1729,18 +1810,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   bool _overlayWasVisible = false;
 
   /// Seeks past a marker, or finishes the episode when that lands at its end.
-  void _skipTo(double seconds) {
+  void _skipTo(double seconds, {String? intent}) {
     final total = _sourceDurationSeconds;
-    if (total != null && seconds >= total - _endSlackSeconds) {
+    if (!_inRoom && total != null && seconds >= total - _endSlackSeconds) {
       _onPlaybackEnded();
       return;
     }
-    unawaited(_seekToPosition(Duration(milliseconds: (seconds * 1000).round()), revealChrome: false));
+    unawaited(_userSeek(Duration(milliseconds: (seconds * 1000).round()), revealChrome: false, intent: intent));
   }
 
   /// Recap/credits/preview the viewer can skip by hand: the active one that
   /// isn't skipped automatically, while no intro pill or up-next card is up.
   MarkerRegion? get _manualSkipRegion {
+    if (_inRoom && !_roomMaySeek) return null;
     if (_introPrompt != null || _upNextVisible || _ended || _loading || _error != null) return null;
     final t = _position.inMilliseconds / 1000.0;
     for (final kind in const [MarkerKind.recap, MarkerKind.credits, MarkerKind.preview]) {
@@ -1775,7 +1857,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _resolvedMarkers.add(intro.key);
     final undo = _introPromptIsUndo;
     _hideIntroPrompt();
-    _skipTo(undo ? intro.start : intro.end);
+    _skipTo(undo ? intro.start : intro.end, intent: undo ? null : 'skip_intro');
   }
 
   /// Shows up next on entering the trailing credits/preview run, when the
@@ -1919,6 +2001,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _ended = true;
     _introPromptTimer?.cancel();
     _introPrompt = null;
+    if (_inRoom) {
+      // Hold the last frame: the room picks what comes next.
+      unawaited(_backend?.pause().catchError((_) {}));
+      if (mounted) setState(() {});
+      return;
+    }
     final next = _nextEpisode;
     if (next != null && (_skip?.autoPlayNext ?? true) && !_upNextDismissed) {
       unawaited(_backend?.pause());
@@ -2012,6 +2100,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     // The controls stay up while a reload prepares; the incoming stream has
     // nothing to command until it is attached and started.
     if (backend == null || _loading) return;
+    final room = _room;
+    if (room != null) {
+      room.requestPlaying(_party?.room?.isPaused ?? true);
+      _showControls();
+      return;
+    }
     if (backend.isPlaying) {
       _viewerPaused = true;
       await backend.pause();
@@ -2028,7 +2122,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     setState(() {});
   }
 
-  Future<void> _seekBy(Duration delta) => _seekToPosition(_position + delta);
+  Future<void> _seekBy(Duration delta) => _userSeek(_shownPosition + delta);
+
+  /// Where the playhead is drawn: a seek the room has yet to confirm shows
+  /// at its target.
+  Duration get _shownPosition {
+    final pending = _room?.pendingSeekSeconds;
+    return pending == null ? _position : Duration(milliseconds: (pending * 1000).round());
+  }
+
+  /// A seek the viewer asked for. In a party it moves everyone, so it goes to
+  /// the room and the player follows the room's command.
+  Future<void> _userSeek(Duration target, {bool revealChrome = true, String? intent}) async {
+    final room = _room;
+    if (room == null) return _seekToPosition(target, revealChrome: revealChrome);
+    final duration = _totalDuration ?? Duration.zero;
+    var next = target < Duration.zero ? Duration.zero : target;
+    if (duration > Duration.zero && next > duration) next = duration;
+    room.requestSeek(next.inMilliseconds / 1000.0, intent: intent);
+    if (revealChrome) _showControls();
+  }
 
   /// Total media duration for display/clamping. Prefers the session's own
   /// [PlaybackSessionResponse.durationSeconds] (the original file's actual
@@ -2101,10 +2214,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     }
 
     final nativeTarget = next - _streamOrigin;
+    _nativeSeeksInFlight++;
     try {
       await backend.seekTo(nativeTarget < Duration.zero ? Duration.zero : nativeTarget);
       if (mounted) {
-        _showSeekPreview(next);
+        if (!_inRoom || revealChrome) _showSeekPreview(next);
         setState(() => _position = next);
       }
       unawaited(_reportSeekLanding(backend, next, plan?.playMethod, generation));
@@ -2115,6 +2229,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         _scheduleReanchor(next, revealChrome: revealChrome);
         return;
       }
+    } finally {
+      _nativeSeeksInFlight--;
     }
     if (revealChrome) _showControls();
   }
@@ -2141,7 +2257,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   }
 
   void _scheduleReanchor(Duration next, {bool revealChrome = true}) {
-    _showSeekPreview(next);
+    if (!_inRoom || revealChrome) _showSeekPreview(next);
     setState(() => _position = next);
     if (revealChrome) _showControls();
     _pendingReanchorSeek = next;
@@ -2329,7 +2445,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           // has nowhere reliable to land and the D-pad OK
                           // button does nothing, stranding the viewer on the
                           // error screen.
-                          ElevatedButton(autofocus: true, onPressed: _exit, child: const Text('Back')),
+                          ElevatedButton.icon(
+                            autofocus: true,
+                            onPressed: _exit,
+                            icon: const Icon(Icons.arrow_back),
+                            label: const Text('Back'),
+                          ),
                         ],
                       ),
                     ),
@@ -2452,13 +2573,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                         icon: const Icon(Icons.high_quality),
                                         tooltip: 'Quality',
                                       ),
-                                    IconButton(
-                                      iconSize: 28,
-                                      style: playerTransportStyle(_sleepDeadline != null ? PrairieColors.amber : PrairieColors.ink),
-                                      onPressed: _pickSleepTimer,
-                                      icon: const Icon(Icons.bedtime),
-                                      tooltip: 'Sleep timer',
-                                    ),
+                                    if (!_inRoom)
+                                      IconButton(
+                                        iconSize: 28,
+                                        style: playerTransportStyle(_sleepDeadline != null ? PrairieColors.amber : PrairieColors.ink),
+                                        onPressed: _pickSleepTimer,
+                                        icon: const Icon(Icons.bedtime),
+                                        tooltip: 'Sleep timer',
+                                      ),
                                     IconButton(
                                       iconSize: 28,
                                       style: playerTransportStyle(_showStats ? PrairieColors.amber : PrairieColors.ink),
@@ -2475,8 +2597,35 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       ),
                     ),
                   if (backend != null && _error == null) _buildMarkerOverlay(),
+                  if (_inRoom && _error == null) _buildPartyStatus(),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Who the party is waiting for, so a held picture explains itself.
+  Widget _buildPartyStatus() {
+    final room = _party?.room;
+    final line = room == null ? null : partyWaitingLine(room);
+    if (line == null) return const SizedBox.shrink();
+    return Positioned(
+      top: 48,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: PrairieColors.bg.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              child: Text(line, style: const TextStyle(color: PrairieColors.ink, fontSize: 20)),
             ),
           ),
         ),
@@ -2504,6 +2653,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       child = PlayerSkipButton(
         label: _introPromptIsUndo ? 'Watch Intro' : 'Skip Intro',
         caption: _introPromptIsUndo ? 'Intro skipped' : null,
+        icon: _introPromptIsUndo ? Icons.replay : Icons.fast_forward,
         focusNode: _overlayFocus,
         onPressed: _onIntroPromptPressed,
       );
@@ -2522,10 +2672,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           MarkerKind.credits => 'Skip Credits',
           _ => 'Skip Preview',
         },
+        icon: Icons.fast_forward,
         focusNode: _overlayFocus,
         onPressed: () {
           _resolvedMarkers.add(manual.key);
-          _skipTo(manual.end);
+          _skipTo(manual.end, intent: manual.kind == MarkerKind.recap ? 'skip_recap' : null);
         },
       );
     }
@@ -2544,7 +2695,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   Widget _buildSeekBarWithPreview(VideoBackend backend) {
     final duration = _totalDuration ?? Duration.zero;
     final preview = _seekPreviewTime;
-    final previewSeconds = preview?.inMilliseconds ?? (_scrubTarget ?? _position).inMilliseconds;
+    final previewSeconds = preview?.inMilliseconds ?? (_scrubTarget ?? _shownPosition).inMilliseconds;
     final pct = duration.inMilliseconds > 0
         ? (previewSeconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
@@ -2586,7 +2737,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         .toDouble()
         .clamp(1.0, double.infinity)
         .toDouble();
-    final value = (_scrubTarget ?? _position).inMilliseconds.toDouble().clamp(0.0, maxMs).toDouble();
+    final value = (_scrubTarget ?? _shownPosition).inMilliseconds.toDouble().clamp(0.0, maxMs).toDouble();
     return Focus(
       focusNode: _seekFocus,
       onKeyEvent: _onSeekKey,
@@ -2611,9 +2762,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                   final next = Duration(milliseconds: v.round());
                   _scheduleHideControls();
                   _showSeekPreview(next);
-                  setState(() => _position = next);
+                  // The room reads `_position`, so a drag there only previews.
+                  setState(() => _inRoom ? _scrubTarget = next : _position = next);
                 },
-                onChangeEnd: (v) => _seekToPosition(Duration(milliseconds: v.round())),
+                onChangeEnd: (v) {
+                  _scrubTarget = null;
+                  unawaited(_userSeek(Duration(milliseconds: v.round())));
+                },
               ),
             ),
           );
@@ -2739,4 +2894,77 @@ class _SeekPreviewBubble extends StatelessWidget {
 /// values (e.g. `HDMV_PGS_SUBTITLE`) in favor of a numbered fallback.
 String _nativeSubtitleLabel(String language, int index) {
   return formatSubtitleLabel(language: language, index: index);
+}
+
+/// The on-screen player as a Watch Party drives it.
+class _RoomPlayer implements RoomPlayerPort {
+  _RoomPlayer(this._screen);
+
+  final _PlayerScreenState _screen;
+
+  /// A seek the party asked for while the stream was loading, which the player
+  /// itself ignores. It runs as soon as the stream is ready.
+  double? _queuedSeek;
+
+  @override
+  RoomPlayerSample? sample() {
+    final s = _screen;
+    final queued = _queuedSeek;
+    if (queued != null && s.mounted && !s._exiting && _ready) seekTo(queued);
+    final backend = s._backend;
+    final sessionId = s._activeSessionId;
+    if (!s.mounted || s._exiting || s._error != null || !s._hasStarted) return null;
+    if (backend == null || sessionId == null || s._playbackSession == null) return null;
+    return RoomPlayerSample(
+      sessionId: sessionId,
+      selectionRevision: s.widget.launch.roomRevision!,
+      positionSeconds: s._position.inMilliseconds / 1000.0,
+      durationSeconds: s._sourceDurationSeconds,
+      playWhenReady: !s._viewerPaused,
+      isPlaying: backend.isPlaying,
+      state: s._ended
+          ? RoomPlayerState.ended
+          : backend.isBuffering
+          ? RoomPlayerState.buffering
+          : RoomPlayerState.ready,
+      seekPending: _queuedSeek != null || s._pendingReanchorSeek != null || s._recovering || s._loading || s._nativeSeeksInFlight > 0,
+    );
+  }
+
+  bool get _ready => _screen._backend != null && !_screen._recovering && !_screen._loading;
+
+  @override
+  void seekTo(double seconds) {
+    final s = _screen;
+    if (s._exiting) return;
+    _queuedSeek = _ready ? null : seconds;
+    final total = s._sourceDurationSeconds;
+    if (total == null || seconds < total - 1) s._ended = false;
+    unawaited(s._seekToPosition(Duration(milliseconds: (seconds * 1000).round()), revealChrome: false));
+  }
+
+  @override
+  void setPlaying(bool playing) {
+    final s = _screen;
+    if (s._exiting) return;
+    s._viewerPaused = !playing;
+    // Resuming: the stall checks must not count the time spent paused.
+    if (playing) s._lastProgressAt = DateTime.now();
+    final backend = s._backend;
+    // A stream still loading reads `_viewerPaused` once it is ready.
+    if (backend != null && !s._loading && !(playing && s._ended)) {
+      unawaited((playing ? backend.play() : backend.pause()).catchError((Object _) {}));
+    }
+    s._refresh();
+  }
+
+  @override
+  bool isBuffered(double seconds) {
+    final s = _screen;
+    final plan = s._playbackSession;
+    if (plan == null || plan.playMethod.trim().toLowerCase() == 'remux') return false;
+    if (seconds < s._streamOrigin.inMilliseconds / 1000.0) return false;
+    final timeline = plan.timeline;
+    return timeline == null || timeline.canSeekLocally(seconds, producedEndSeconds: s._producedEndSeconds());
+  }
 }

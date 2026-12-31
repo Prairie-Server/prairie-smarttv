@@ -17,18 +17,21 @@ Future<SignOutChoice> showSignOutDialog(BuildContext context) async {
         style: TextStyle(color: PrairieColors.muted),
       ),
       actions: [
-        TextButton(
+        TextButton.icon(
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(SignOutChoice.cancel),
-          child: const Text('Cancel'),
+          icon: const Icon(Icons.close),
+          label: const Text('Cancel'),
         ),
-        TextButton(
+        TextButton.icon(
           onPressed: () => Navigator.of(context).pop(SignOutChoice.keepServer),
-          child: const Text('Sign Out', style: TextStyle(color: PrairieColors.danger)),
+          icon: const Icon(Icons.logout, color: PrairieColors.danger),
+          label: const Text('Sign Out', style: TextStyle(color: PrairieColors.danger)),
         ),
-        TextButton(
+        TextButton.icon(
           onPressed: () => Navigator.of(context).pop(SignOutChoice.removeServer),
-          child: const Text('Sign Out & Remove Server', style: TextStyle(color: PrairieColors.danger)),
+          icon: const Icon(Icons.delete, color: PrairieColors.danger),
+          label: const Text('Sign Out & Remove Server', style: TextStyle(color: PrairieColors.danger)),
         ),
       ],
     ),

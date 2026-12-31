@@ -10,11 +10,17 @@ Future<String?> showCollectionNameDialog(
   BuildContext context, {
   required String title,
   required String confirmLabel,
+  required IconData confirmIcon,
   String initialName = '',
 }) {
   return showDialog<String>(
     context: context,
-    builder: (context) => _CollectionNameDialog(title: title, confirmLabel: confirmLabel, initialName: initialName),
+    builder: (context) => _CollectionNameDialog(
+      title: title,
+      confirmLabel: confirmLabel,
+      confirmIcon: confirmIcon,
+      initialName: initialName,
+    ),
   );
 }
 
@@ -25,6 +31,7 @@ Future<bool> showConfirmDialog(
   required String title,
   required String message,
   required String confirmLabel,
+  required IconData confirmIcon,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -33,14 +40,16 @@ Future<bool> showConfirmDialog(
       title: Text(title, style: const TextStyle(color: PrairieColors.ink)),
       content: Text(message, style: const TextStyle(color: PrairieColors.muted)),
       actions: [
-        TextButton(
+        TextButton.icon(
           autofocus: true,
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          icon: const Icon(Icons.close),
+          label: const Text('Cancel'),
         ),
-        ElevatedButton(
+        ElevatedButton.icon(
           onPressed: () => Navigator.pop(context, true),
-          child: Text(confirmLabel),
+          icon: Icon(confirmIcon),
+          label: Text(confirmLabel),
         ),
       ],
     ),
@@ -49,10 +58,16 @@ Future<bool> showConfirmDialog(
 }
 
 class _CollectionNameDialog extends StatefulWidget {
-  const _CollectionNameDialog({required this.title, required this.confirmLabel, required this.initialName});
+  const _CollectionNameDialog({
+    required this.title,
+    required this.confirmLabel,
+    required this.confirmIcon,
+    required this.initialName,
+  });
 
   final String title;
   final String confirmLabel;
+  final IconData confirmIcon;
   final String initialName;
 
   @override
@@ -109,12 +124,17 @@ class _CollectionNameDialogState extends State<_CollectionNameDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton.icon(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.close),
+          label: const Text('Cancel'),
+        ),
         ListenableBuilder(
           listenable: _controller,
-          builder: (context, _) => ElevatedButton(
+          builder: (context, _) => ElevatedButton.icon(
             onPressed: _controller.text.trim().isEmpty ? null : _submit,
-            child: Text(widget.confirmLabel),
+            icon: Icon(widget.confirmIcon),
+            label: Text(widget.confirmLabel),
           ),
         ),
       ],

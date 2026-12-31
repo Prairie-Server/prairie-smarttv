@@ -377,7 +377,11 @@ class _TastePickerState extends ConsumerState<TastePicker> {
                 ),
               ),
               if (widget.onCancel != null) ...[
-                OutlinedButton(onPressed: _submitting ? null : widget.onCancel, child: const Text('Cancel')),
+                OutlinedButton.icon(
+                  onPressed: _submitting ? null : widget.onCancel,
+                  icon: const Icon(Icons.close),
+                  label: const Text('Cancel'),
+                ),
                 const SizedBox(width: 12),
               ],
               ElevatedButton.icon(

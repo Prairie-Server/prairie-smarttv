@@ -523,6 +523,7 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
       title: 'Cancel request?',
       message: 'Your request for “${_title.title}” will be cancelled.',
       confirmLabel: 'Cancel request',
+      confirmIcon: Icons.close,
     );
     if (!confirmed || !mounted) return;
     setState(() {
@@ -856,9 +857,12 @@ class _BrandBrowseScreenState extends ConsumerState<BrandBrowseScreen> with _Req
 
   Widget _choice(String label, {required String value, required bool selected, required VoidCallback onPressed}) {
     final autofocus = widget.route.focusChoice == value;
-    return selected
-        ? ElevatedButton(autofocus: autofocus, onPressed: onPressed, child: Text(label))
-        : OutlinedButton(autofocus: autofocus, onPressed: onPressed, child: Text(label));
+    return Semantics(
+      selected: selected,
+      child: selected
+          ? ElevatedButton(autofocus: autofocus, onPressed: onPressed, child: Text(label))
+          : OutlinedButton(autofocus: autofocus, onPressed: onPressed, child: Text(label)),
+    );
   }
 
   @override

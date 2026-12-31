@@ -35,6 +35,7 @@ class BuildPlaybackStartInput {
     this.maxAudioChannels,
     this.audioTrackIndex,
     this.playbackAttemptId,
+    this.allowAlternateVersions = true,
     this.devicePlatform = 'smarttv',
     this.appVersion = '1.0.0',
     this.appBuild = '',
@@ -63,6 +64,9 @@ class BuildPlaybackStartInput {
 
   /// Stable identity for retrying one playback start. Generated when omitted.
   final String? playbackAttemptId;
+
+  /// False in a Watch Party: everyone plays the exact file the room picked.
+  final bool allowAlternateVersions;
   final String devicePlatform;
   final String appVersion;
   final String appBuild;
@@ -180,6 +184,7 @@ Map<String, dynamic> buildPlaybackStartRequest(BuildPlaybackStartInput input) {
     // how Start Over (and any restart at the top) says "from the beginning".
     if (input.startPosition != null) 'start_position': input.startPosition! < 0 ? 0 : input.startPosition,
     'audio_track_index': ?input.audioTrackIndex,
+    if (!input.allowAlternateVersions) 'allow_alternate_versions': false,
     'progress_persistence': 'server',
     'metered': false,
     'max_audio_channels': maxAudioChannels,

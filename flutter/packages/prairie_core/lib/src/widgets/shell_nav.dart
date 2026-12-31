@@ -5,7 +5,7 @@ import 'package:prairie_core/prairie_core.dart';
 
 /// Mirrors ShellNav.tsx: brand mark, the top-bar tabs, and a profile avatar
 /// that opens the profile menu (Switch Profile, History, Settings,
-/// Switch Server, Sign Out — Android TV / tvOS order, minus the Watch Party row this client has no pages for).
+/// Watch Party, Switch Server, Sign Out — Android TV / tvOS order).
 class ShellNav extends StatelessWidget implements PreferredSizeWidget {
   const ShellNav({
     super.key,
@@ -22,7 +22,11 @@ class ShellNav extends StatelessWidget implements PreferredSizeWidget {
     this.escapeDownFocus,
     this.unreadCount = 0,
     this.onNotifications,
+    this.onWatchParty,
   });
+
+  /// Opens Watch Party; null hides its row (off, or not on this server).
+  final VoidCallback? onWatchParty;
 
   /// Unread notifications (plus a pending app update) shown on the bell.
   final int unreadCount;
@@ -168,6 +172,8 @@ class ShellNav extends StatelessWidget implements PreferredSizeWidget {
                         onHistory();
                       case _ProfileAction.settings:
                         onSettings();
+                      case _ProfileAction.watchParty:
+                        onWatchParty?.call();
                       case _ProfileAction.switchServer:
                         onSwitchServer();
                       case _ProfileAction.signOut:
@@ -182,10 +188,11 @@ class ShellNav extends StatelessWidget implements PreferredSizeWidget {
                     ),
                     const PopupMenuDivider(),
                     for (final action in _ProfileAction.values)
-                      PopupMenuItem(
-                        value: action,
-                        child: _MenuRow(icon: action.icon, label: action.label),
-                      ),
+                      if (action != _ProfileAction.watchParty || onWatchParty != null)
+                        PopupMenuItem(
+                          value: action,
+                          child: _MenuRow(icon: action.icon, label: action.label),
+                        ),
                   ],
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -217,11 +224,12 @@ class ShellNav extends StatelessWidget implements PreferredSizeWidget {
 }
 
 /// Profile menu rows, in menu order. Watchlist and Favorites live under
-/// For You, not here; Watch Party has no pages in this client.
+/// For You, not here.
 enum _ProfileAction {
   profiles('Switch Profile', Icons.people_outline),
   history('History', Icons.history),
   settings('Settings', Icons.settings_outlined),
+  watchParty('Watch Party', Icons.groups_outlined),
   switchServer('Switch Server', Icons.dns_outlined),
   signOut('Sign Out', Icons.logout);
 
