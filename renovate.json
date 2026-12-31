@@ -1,5 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>prairie-server/prairie-server//renovate-presets/default"],
-  "enabledManagers": ["github-actions"]
+  "enabledManagers": ["github-actions", "pub"],
+  "packageRules": [
+    {
+      "description": "Pull request checks analyze the Tizen app but never build it, so a person merges Flutter updates.",
+      "matchManagers": ["pub"],
+      "automerge": false
+    }
+  ]
 }
