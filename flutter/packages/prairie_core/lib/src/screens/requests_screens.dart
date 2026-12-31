@@ -2,8 +2,10 @@
 import 'package:flutter/material.dart' hide Route;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prairie_core/prairie_core.dart';
+import 'package:prairie_core/src/lib/trailer_rail.dart';
 import 'package:prairie_core/src/widgets/brand_card.dart';
 import 'package:prairie_core/src/widgets/request_seasons_dialog.dart';
+import 'package:prairie_core/src/widgets/trailer_card.dart';
 
 /// Shared by the requests screens: they re-check that requests are still on
 /// when they open and when the app resumes, and close to Home once the
@@ -60,7 +62,7 @@ mixin _RequestsGuard<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (!mounted || _closing) return;
     _closing = true;
     ref.invalidate(requestsAvailableProvider);
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Requests are turned off on this server.')));
+    showNotice(context, 'Requests are turned off on this server.');
     ref.read(routeProvider.notifier).go(const HomeRoute());
   }
 }
@@ -454,6 +456,12 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
   /// missing-season actions wait for it.
   RequestsStatus? _status;
 
+  /// On the page's first action, whichever that is.
+  final _actionFocus = FocusNode(debugLabel: 'request-title-action');
+
+  /// Around the Back button, to tell whether the viewer moved there.
+  final _backFocus = FocusNode(debugLabel: 'request-title-back', canRequestFocus: false, skipTraversal: true);
+
   @override
   void initState() {
     super.initState();
@@ -461,7 +469,36 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
   }
 
   @override
-  void _onRequestsStatus(RequestsStatus status) => setState(() => _status = status);
+  void dispose() {
+    _actionFocus.dispose();
+    _backFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void _onRequestsStatus(RequestsStatus status) {
+    setState(() => _status = status);
+    _focusFirstAction();
+  }
+
+  /// Puts the focus on the first action once it's on screen: the actions
+  /// change as the title and the server's status arrive, and a button that
+  /// goes away takes the focus with it. The viewer keeps the button they
+  /// moved to, unless [replaced] says theirs is likely gone.
+  void _focusFirstAction({bool replaced = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _actionFocus.context == null) return;
+      // A dialog on top has its own focus.
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      final onAnAction = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<Wrap>() != null;
+      if (onAnAction || (_backFocus.hasFocus && !replaced)) return;
+      _actionFocus.requestFocus();
+    });
+  }
+
+  /// Whether a press on an action should be ignored. The buttons stay
+  /// enabled meanwhile, because a disabled one can't hold the focus.
+  bool get _waiting => _busy || _loading;
 
   /// A series request picks its seasons when the server takes them and
   /// lists them.
@@ -481,16 +518,26 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
       // The card's own state still shows.
       _afterRequestsError(e);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+        _focusFirstAction();
+      }
     }
   }
 
-  void _notify(String message) {
+  void _notify(String message, {IconData icon = Icons.check_circle_outline}) {
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    showNotice(context, message, icon: icon);
+  }
+
+  void _finishAction() {
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _focusFirstAction(replaced: true);
   }
 
   Future<void> _request({bool missingSeasons = false}) async {
+    if (_waiting) return;
     List<int>? seasons;
     if (_picksSeasons) {
       final pick = await showRequestSeasonsDialog(
@@ -513,11 +560,12 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
       if (mounted) setState(() => _error = e is ApiError ? e.message : 'Could not request this title');
       _afterRequestsError(e);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _finishAction();
     }
   }
 
   Future<void> _cancel(String requestId) async {
+    if (_waiting) return;
     final confirmed = await showConfirmDialog(
       context,
       title: 'Cancel request?',
@@ -538,12 +586,13 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
       if (mounted) setState(() => _error = e is ApiError ? e.message : 'Could not cancel the request');
       _afterRequestsError(e);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _finishAction();
     }
   }
 
   /// Follows or stops following someone else's request for the title.
   Future<void> _toggleFollow() async {
+    if (_waiting) return;
     final following = _title.request.following;
     setState(() {
       _busy = true;
@@ -564,7 +613,7 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
       if (mounted) setState(() => _error = e is ApiError ? e.message : 'Could not update notifications');
       _afterRequestsError(e);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _finishAction();
     }
   }
 
@@ -578,7 +627,8 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
     final requestId = request.requestId;
     final contentId = title.libraryContentId;
     final canOpen = title.inLibrary && contentId != null;
-    final canCancel = requestId != null && request.requestedByViewer && request.state == 'pending';
+    final canRequest = !canOpen && request.requestable;
+    final canCancel = !canOpen && requestId != null && request.requestedByViewer && request.state == 'pending';
     // A series in the library missing seasons can still be requested.
     final canRequestMissing =
         canOpen &&
@@ -587,6 +637,11 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
         (status?.missingSeasonsRequestable ?? false) &&
         _picksSeasons;
     final canFollow = !canOpen && canFollowRequest(title, followSupported: status?.followSupported ?? false);
+    final trailer = _trailer(title);
+    // Which of the actions below comes first; it takes the focus.
+    final cancelFirst = canCancel && !canRequest;
+    final followFirst = canFollow && !canRequest && !canCancel;
+    final trailerFirst = !canOpen && !canRequest && !canCancel && !canFollow;
     final poster = tmdbImageUrl(title.posterPath, width: 'w500');
     final backdrop = tmdbImageUrl(title.backdropPath, width: 'w1280');
     final facts = [
@@ -621,7 +676,10 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    BackButton(onPressed: _back),
+                    Focus(
+                      focusNode: _backFocus,
+                      child: BackButton(onPressed: _back),
+                    ),
                     const SizedBox(height: 16),
                     Expanded(
                       child: Row(
@@ -657,38 +715,50 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
                                       if (canOpen)
                                         ElevatedButton.icon(
                                           autofocus: true,
+                                          focusNode: _actionFocus,
                                           onPressed: () => ref.read(routeProvider.notifier).go(
                                             DetailRoute(contentId: contentId, back: widget.route.back),
                                           ),
                                           icon: const Icon(Icons.play_arrow),
                                           label: const Text('Open in library'),
                                         )
-                                      else if (request.requestable)
+                                      else if (canRequest)
                                         ElevatedButton.icon(
                                           autofocus: true,
-                                          onPressed: _busy || _loading ? null : _request,
+                                          focusNode: _actionFocus,
+                                          onPressed: _request,
                                           icon: const Icon(Icons.add),
                                           label: Text(_busy ? 'Requesting…' : 'Request'),
                                         ),
                                       if (canRequestMissing)
                                         OutlinedButton.icon(
-                                          onPressed: _busy || _loading ? null : () => _request(missingSeasons: true),
+                                          onPressed: () => _request(missingSeasons: true),
                                           icon: const Icon(Icons.add),
                                           label: Text(_busy ? 'Requesting…' : 'Request missing seasons'),
                                         ),
-                                      if (canCancel && !canOpen)
+                                      if (canCancel)
                                         OutlinedButton.icon(
-                                          autofocus: !request.requestable,
-                                          onPressed: _busy ? null : () => _cancel(requestId),
+                                          autofocus: cancelFirst,
+                                          focusNode: cancelFirst ? _actionFocus : null,
+                                          onPressed: () => _cancel(requestId),
                                           icon: const Icon(Icons.close),
                                           label: const Text('Cancel request'),
                                         ),
                                       if (canFollow)
                                         OutlinedButton.icon(
-                                          autofocus: !canCancel,
-                                          onPressed: _busy || _loading ? null : _toggleFollow,
+                                          autofocus: followFirst,
+                                          focusNode: followFirst ? _actionFocus : null,
+                                          onPressed: _toggleFollow,
                                           icon: Icon(request.following ? Icons.notifications_off : Icons.notifications_active),
                                           label: Text(request.following ? 'Stop notifying me' : 'Notify me when available'),
+                                        ),
+                                      if (trailer != null)
+                                        OutlinedButton.icon(
+                                          autofocus: trailerFirst,
+                                          focusNode: trailerFirst ? _actionFocus : null,
+                                          onPressed: () => openYouTubeTrailer(context, ref, trailer),
+                                          icon: const Icon(Icons.movie_outlined),
+                                          label: const Text('Trailer'),
                                         ),
                                     ],
                                   ),
@@ -732,6 +802,15 @@ class _RequestTitleScreenState extends ConsumerState<RequestTitleScreen> with _R
         ),
       ),
     );
+  }
+
+  /// The title's first video on YouTube, the only site the TV can open. The
+  /// server puts the best trailer first.
+  YouTubeTrailerEntry? _trailer(RequestTitle title) {
+    for (final video in title.videos) {
+      if (video.site.toLowerCase() == 'youtube' && video.siteKey.trim().isNotEmpty) return YouTubeTrailerEntry(video);
+    }
+    return null;
   }
 
   String _reasonLabel(String reason) => switch (reason) {

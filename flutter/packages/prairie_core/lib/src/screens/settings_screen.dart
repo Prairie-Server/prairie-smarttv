@@ -104,9 +104,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _skip = previous);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(e is ApiError ? e.message : 'Could not save setting')),
-      );
+      showNotice(context, e is ApiError ? e.message : 'Could not save setting', icon: Icons.error_outline);
     }
   }
 
@@ -121,7 +119,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _profileLaunch = previous);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Could not save setting')));
+      showNotice(context, 'Could not save setting', icon: Icons.error_outline);
     }
   }
 
@@ -461,9 +459,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await saveThemeMusicSetting(ref.read(apiClientProvider), session, key, value);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(e is ApiError ? e.message : 'Could not save setting')),
-      );
+      showNotice(context, e is ApiError ? e.message : 'Could not save setting', icon: Icons.error_outline);
     }
     if (mounted) ref.invalidate(themeMusicPreferencesProvider);
   }

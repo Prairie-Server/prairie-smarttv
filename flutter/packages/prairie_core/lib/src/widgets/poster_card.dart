@@ -231,6 +231,7 @@ class PosterGrid extends StatefulWidget {
     this.header,
     this.footer,
     this.autofocusFirst = true,
+    this.controller,
   });
 
   final List<CatalogItem> items;
@@ -252,6 +253,8 @@ class PosterGrid extends StatefulWidget {
   /// Focus the first card when there's no card to restore. Off when the
   /// [header] holds the page's first action, such as a box set's Play.
   final bool autofocusFirst;
+
+  final ScrollController? controller;
 
   @override
   State<PosterGrid> createState() => _PosterGridState();
@@ -312,6 +315,7 @@ class _PosterGridState extends State<PosterGrid> {
     final footer = widget.footer;
     if (header == null && footer == null) {
       return GridView.builder(
+        controller: widget.controller,
         clipBehavior: Clip.none,
         padding: posterGridPadding,
         gridDelegate: posterGridDelegate,
@@ -320,6 +324,7 @@ class _PosterGridState extends State<PosterGrid> {
       );
     }
     return CustomScrollView(
+      controller: widget.controller,
       clipBehavior: Clip.none,
       slivers: [
         if (header != null) SliverToBoxAdapter(child: header),

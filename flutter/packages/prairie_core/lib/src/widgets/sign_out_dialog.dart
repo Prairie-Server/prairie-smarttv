@@ -63,7 +63,7 @@ Future<void> requestSignOut(BuildContext context, WidgetRef ref) async {
       return;
     case SignOutRefused(:final message):
       if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+        showNotice(context, message);
       }
     case SignedOut(removedServer: true):
       routes.goServers();

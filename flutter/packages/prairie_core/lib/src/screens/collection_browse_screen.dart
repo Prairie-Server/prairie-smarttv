@@ -143,7 +143,7 @@ class _CollectionBrowseScreenState extends ConsumerState<CollectionBrowseScreen>
 
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    showNotice(context, message);
   }
 
   Future<void> _rename() async {

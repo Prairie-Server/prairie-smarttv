@@ -9,6 +9,7 @@ import '../routing/route_notifier.dart';
 import '../state/watch_party_opener.dart';
 import '../state/watch_party_provider.dart';
 import '../watch_party/watch_party_controller.dart';
+import 'notice.dart';
 
 /// Follows the party from wherever the viewer is: opens the player when it
 /// starts, returns to the lobby when it stops, and shows its messages.
@@ -32,7 +33,7 @@ class _WatchPartyNavigatorState extends ConsumerState<WatchPartyNavigator> {
   }
 
   void _show(String message) {
-    if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) showNotice(context, message);
   }
 
   Future<void> _follow(WatchPartyHolder holder) async {

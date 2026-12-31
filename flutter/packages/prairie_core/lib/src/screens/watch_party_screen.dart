@@ -14,6 +14,7 @@ import '../watch_party/party_rules.dart';
 import '../watch_party/watch_party_api.dart';
 import '../watch_party/watch_party_controller.dart';
 import '../watch_party/watch_party_models.dart';
+import '../widgets/notice.dart';
 import '../widgets/party_code_dialog.dart';
 import '../widgets/prairie_loading_indicator.dart';
 
@@ -30,7 +31,7 @@ class WatchPartyScreen extends ConsumerStatefulWidget {
 class _WatchPartyScreenState extends ConsumerState<WatchPartyScreen> {
   void _back() => ref.read(routeProvider.notifier).go(widget.back);
 
-  void _say(String message) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message) => showNotice(context, message);
 
   /// Runs a room action and says why when it did not work.
   Future<void> _run(WatchPartyController party, Future<bool> Function() action) async {

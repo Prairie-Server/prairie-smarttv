@@ -107,6 +107,7 @@ export 'src/screens/settings_screen.dart';
 export 'src/widgets/collection_dialogs.dart';
 export 'src/widgets/explore_all_card.dart';
 export 'src/widgets/media_row.dart';
+export 'src/widgets/notice.dart';
 export 'src/widgets/player_controls.dart';
 export 'src/widgets/player_scrim.dart';
 export 'src/widgets/letter_jump_grid.dart';

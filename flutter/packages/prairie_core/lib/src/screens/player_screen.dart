@@ -1237,7 +1237,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   /// Non-fatal notice over a stream that keeps playing.
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    showNotice(context, message);
   }
 
   Future<void> _pickAudioTrack() async {
