@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Route;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prairie_core/prairie_core.dart';
+import 'package:prairie_core/src/state/watch_party_provider.dart';
 import 'package:prairie_core/src/widgets/qr_link_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -426,6 +427,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       const SizedBox(height: 10),
     ],
     ..._themeMusicRows(),
+    ..._watchPartyRows(),
   ];
 
   /// Shown only when the server plays theme music for this profile. Saved
@@ -449,6 +451,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         hint: 'Start the theme again when it ends, for as long as the page is open.',
         value: preferences.loop,
         onChanged: (v) => _saveThemeMusic(ThemeMusicSettings.loopKey, v),
+      ),
+      const SizedBox(height: 10),
+    ];
+  }
+
+  /// Off until turned on, as on the other apps: Watch Party is experimental.
+  List<Widget> _watchPartyRows() {
+    return [
+      const SizedBox(height: 16),
+      const Text('Watch Party', style: TextStyle(color: PrairieColors.ink, fontFamily: 'Fraunces', fontSize: 22)),
+      const SizedBox(height: 16),
+      _SettingsToggleRow(
+        label: 'Watch Party (experimental)',
+        hint: 'Watch in step with other people on this server. Adds Watch Party to the profile menu.',
+        value: ref.watch(watchPartyEnabledProvider).valueOrNull ?? false,
+        onChanged: (v) => ref.read(watchPartyEnabledProvider.notifier).set(v),
       ),
       const SizedBox(height: 10),
     ];

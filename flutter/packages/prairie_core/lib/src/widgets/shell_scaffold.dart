@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart' hide Route;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prairie_core/prairie_core.dart';
+import 'package:prairie_core/src/state/watch_party_provider.dart';
 
 /// A `Scaffold` pre-wired with [ShellNav], so each browse screen only needs
 /// to supply its [active] tab and [body] rather than repeating the
@@ -57,6 +58,9 @@ class ShellScaffold extends ConsumerWidget {
         onSignOut: () => requestSignOut(context, ref),
         escapeDownFocus: escapeDownFocus,
         unreadCount: unreadCount,
+        onWatchParty: ref.watch(watchPartyVisibleProvider)
+            ? () => ref.read(routeProvider.notifier).go(WatchPartyRoute(back: ref.read(routeProvider)))
+            : null,
         onNotifications: () => ref.read(routeProvider.notifier).go(NotificationsRoute(back: ref.read(routeProvider))),
       ),
       body: body,

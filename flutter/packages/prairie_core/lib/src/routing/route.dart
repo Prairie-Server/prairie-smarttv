@@ -349,6 +349,12 @@ class NotificationsRoute extends Route {
   final Route back;
 }
 
+class WatchPartyRoute extends Route {
+  const WatchPartyRoute({required this.back});
+
+  final Route back;
+}
+
 class PlayerRoute extends Route {
   const PlayerRoute({required this.launch, required this.back});
 
