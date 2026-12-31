@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prairie_core/prairie_core.dart';
 import 'package:prairie_core/src/lib/detail_metadata.dart';
 import 'package:prairie_core/src/lib/trailer_rail.dart';
+import 'package:prairie_core/src/state/watch_party_provider.dart';
+import 'package:prairie_core/src/watch_party/party_rules.dart';
 import 'package:prairie_core/src/widgets/trailer_card.dart';
 
 /// Mirrors ItemDetailScreen.tsx. Viewport-based lazy-loading/hero-settle
@@ -466,6 +468,25 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     }
   }
 
+  /// Hosts a party with this title, or hands it to the party already joined.
+  Future<void> _useInParty(PartyTitleAction action, String id, String title, String type) async {
+    final party = ref.read(watchPartyProvider).controller;
+    if (party == null || party.busy) return;
+    party.clearError();
+    final fileId = id == widget.contentId ? _selectedFileId : null;
+    final done = await switch (action) {
+      PartyTitleAction.host => party.host(contentId: id, fileId: fileId),
+      PartyTitleAction.stage => party.stage(contentId: id, fileId: fileId),
+      PartyTitleAction.suggest => party.suggest(contentId: id, contentType: type, title: title),
+    };
+    if (!mounted) return;
+    if (!done) {
+      _notify(party.error ?? "Couldn't reach the party.");
+    } else if (party.room != null) {
+      ref.read(routeProvider.notifier).go(WatchPartyRoute(back: _selfRoute));
+    }
+  }
+
   /// A local extra plays here; a YouTube video opens in the TV's YouTube app.
   void _openTrailer(TrailerRailEntry entry) {
     switch (entry) {
@@ -686,6 +707,10 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         );
     final showStartOver = movieResume || (isSeries && episodeResume);
     final playLabel = _playLabel(isSeries: isSeries, nextUp: nextUp);
+    final partyFeatures = ref.watch(watchPartyFeaturesProvider);
+    final partyAction = (isSeries ? nextUp != null : const {'movie', 'episode'}.contains(detail?.item.type))
+        ? ref.watch(watchPartyProvider.select((p) => p.controller == null ? null : partyTitleAction(p.room, partyFeatures)))
+        : null;
     final trailers = detail == null ? const <TrailerRailEntry>[] : trailerRailEntries(detail);
 
     return PopScope(
@@ -759,6 +784,12 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                       _play(widget.contentId, detail.item.title, startFromBeginning: true);
                     }
                   },
+                  watchPartyLabel: partyAction?.label,
+                  onWatchParty: partyAction == null
+                      ? null
+                      : () => isSeries
+                            ? _useInParty(partyAction, nextUp!.contentId, nextUp.title, 'episode')
+                            : _useInParty(partyAction, widget.contentId, detail.item.title, detail.item.type),
                   onToggleFavorite: _toggleFavorite,
                   onToggleWatchlist: _toggleWatchlist,
                   onToggleWatched: _toggleWatched,
@@ -1029,6 +1060,8 @@ class _Hero extends StatelessWidget {
     required this.onToggleWatched,
     required this.onRate,
     this.onAddToCollection,
+    this.watchPartyLabel,
+    this.onWatchParty,
     this.audioTracks = const [],
     this.subtitleTracks = const [],
     this.selectedAudioTrackIndex,
@@ -1061,6 +1094,10 @@ class _Hero extends StatelessWidget {
   final ValueChanged<int?> onRate;
   /// Null hides the action (capabilities don't allow collection editing).
   final VoidCallback? onAddToCollection;
+
+  /// Null hides the Watch Party action.
+  final String? watchPartyLabel;
+  final VoidCallback? onWatchParty;
   final List<AudioTrackInfo> audioTracks;
   final List<SubtitleTrackInfo> subtitleTracks;
   final int? selectedAudioTrackIndex;
@@ -1255,6 +1292,12 @@ class _Hero extends StatelessWidget {
                                     onPressed: busyPlay ? null : onStartOver,
                                     icon: const Icon(Icons.replay),
                                     label: const Text('Start Over'),
+                                  ),
+                                if (onWatchParty != null)
+                                  OutlinedButton.icon(
+                                    onPressed: onWatchParty,
+                                    icon: const Icon(Icons.groups_outlined),
+                                    label: Text(watchPartyLabel ?? 'Watch Party'),
                                   ),
                                 if (audioTracks.length > 1)
                                   _TrackPickerButton(

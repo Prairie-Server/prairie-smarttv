@@ -278,6 +278,7 @@ class PlayerLaunch {
     this.initialAudioTrackIndex,
     this.initialSubtitleLanguage,
     this.sleepDeadline,
+    this.roomRevision,
   });
 
   final int fileId;
@@ -293,4 +294,7 @@ class PlayerLaunch {
   /// Running sleep timer handed over when the player moves to the next
   /// episode, so the countdown keeps going instead of resetting.
   final DateTime? sleepDeadline;
+  /// Set when a watch party opened the player: the room's selection revision
+  /// this playback belongs to. The room then decides when to play and seek.
+  final int? roomRevision;
 }

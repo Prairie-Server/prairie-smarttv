@@ -28,10 +28,12 @@ import 'screens/requests_screens.dart';
 import 'screens/search_screen.dart';
 import 'screens/servers_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/watch_party_screen.dart';
 import 'state/requests_availability_provider.dart';
 import 'state/session_provider.dart';
 import 'theme/prairie_theme.dart';
 import 'widgets/prairie_loading_indicator.dart';
+import 'widgets/watch_party_navigator.dart';
 
 /// Top-level app widget. Platform apps (`prairie_tizen`, `prairie_webos`)
 /// only need `runApp(const ProviderScope(child: PrairieApp()))` in their
@@ -165,13 +167,17 @@ class AppRoot extends ConsumerWidget {
       ),
       SettingsRoute(:final back) => SettingsScreen(back: back),
       NotificationsRoute(:final back) => NotificationsScreen(back: back),
+      WatchPartyRoute(:final back) => WatchPartyScreen(back: back),
       // Keyed by launch: next/previous episode swaps in a fresh player.
       PlayerRoute(:final launch, :final back) => PlayerScreen(key: ObjectKey(launch), launch: launch, back: back),
     };
     return Stack(
       fit: StackFit.expand,
       // The theme player's one-pixel surface sits under the screen.
-      children: [const ThemeMusicSurface(), screen],
+      children: [
+        const ThemeMusicSurface(),
+        WatchPartyNavigator(child: screen),
+      ],
     );
   }
 }
