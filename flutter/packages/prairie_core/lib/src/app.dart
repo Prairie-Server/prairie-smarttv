@@ -130,8 +130,8 @@ class AppRoot extends ConsumerWidget {
           HomeScreen(restoreContentId: restoreContentId, restoreExploreSectionId: restoreExploreSectionId),
       // Keyed by type: switching library tabs builds a fresh list.
       LibrariesRoute(:final type) => LibrariesScreen(key: ValueKey(type), type: type),
-      LibraryRoute(:final library, :final tab, :final restoreContentId) =>
-          LibraryBrowseScreen(library: library, tab: tab, restoreContentId: restoreContentId),
+      LibraryRoute(:final library, :final tab, :final restoreContentId, :final restorePosition) =>
+          LibraryBrowseScreen(library: library, tab: tab, restoreContentId: restoreContentId, restorePosition: restorePosition),
       CollectionsRoute(:final tab) => CollectionsScreen(tab: tab),
       CollectionRoute(:final collection, :final tab, :final restoreContentId) => CollectionBrowseScreen(
         title: collection.displayTitle,

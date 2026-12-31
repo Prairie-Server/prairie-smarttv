@@ -21,13 +21,14 @@ const _sortOptions = [
 
 /// Mirrors LibraryBrowseScreen.tsx.
 class LibraryBrowseScreen extends ConsumerStatefulWidget {
-  const LibraryBrowseScreen({super.key, required this.library, required this.tab, this.restoreContentId});
+  const LibraryBrowseScreen({super.key, required this.library, required this.tab, this.restoreContentId, this.restorePosition});
 
   final Library library;
 
   /// The library-type tab this was opened from; Back returns there.
   final LibraryTabType tab;
   final String? restoreContentId;
+  final int? restorePosition;
 
   @override
   ConsumerState<LibraryBrowseScreen> createState() => _LibraryBrowseScreenState();
@@ -40,6 +41,13 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
   int _read = 0;
   int? _total;
   bool _hasMore = false;
+
+  /// Set when the list is in title order and the server can say where each
+  /// letter starts: the whole library is then one grid to jump around in.
+  CatalogLetterIndex? _letters;
+
+  /// Counts reloads, so an answer to an earlier one is dropped.
+  int _loadId = 0;
   String? _snapshot;
   bool _loading = true;
   bool _loadingMore = false;
@@ -67,20 +75,40 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
     _load();
   }
 
+  CatalogQuery _query({required int offset, int limit = 60, String? snapshot}) => CatalogQuery(
+    libraryId: widget.library.id,
+    type: _effectiveType,
+    offset: offset,
+    limit: limit,
+    snapshot: snapshot,
+    sort: _sort.value,
+    order: _sort.order,
+  );
+
   Future<void> _load() async {
+    final loadId = ++_loadId;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final session = ref.read(sessionProvider)!;
-      final page = await fetchCatalog(
-        ref.read(apiClientProvider),
-        session,
-        CatalogQuery(libraryId: widget.library.id, type: _effectiveType, offset: 0, limit: 60, sort: _sort.value, order: _sort.order),
-      );
-      if (!mounted) return;
+      final client = ref.read(apiClientProvider);
+      final query = _query(offset: 0);
+      final letters = _sort.value == 'title' ? await fetchCatalogLetters(client, session, query) : null;
+      if (!mounted || loadId != _loadId) return;
+      if (letters != null) {
+        setState(() {
+          _letters = letters;
+          _total = letters.total;
+          _hasMore = false;
+        });
+        return;
+      }
+      final page = await fetchCatalog(client, session, query);
+      if (!mounted || loadId != _loadId) return;
       setState(() {
+        _letters = null;
         _items = page.items;
         _read = page.read;
         _total = page.total ?? page.items.length;
@@ -88,30 +116,23 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
         _snapshot = page.snapshot;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e is ApiError ? e.message : 'Could not load library');
+      if (mounted && loadId == _loadId) setState(() => _error = e is ApiError ? e.message : 'Could not load library');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && loadId == _loadId) setState(() => _loading = false);
     }
   }
 
   Future<void> _loadMore() async {
+    final loadId = _loadId;
     setState(() => _loadingMore = true);
     try {
       final session = ref.read(sessionProvider)!;
       final page = await fetchCatalog(
         ref.read(apiClientProvider),
         session,
-        CatalogQuery(
-          libraryId: widget.library.id,
-          type: _effectiveType,
-          offset: _read,
-          limit: 60,
-          snapshot: _snapshot,
-          sort: _sort.value,
-          order: _sort.order,
-        ),
+        _query(offset: _read, snapshot: _snapshot),
       );
-      if (!mounted) return;
+      if (!mounted || loadId != _loadId) return;
       setState(() {
         _items = [..._items, ...page.items];
         _read += page.read;
@@ -119,7 +140,7 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
         if (page.snapshot != null) _snapshot = page.snapshot;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e is ApiError ? e.message : 'Could not load more');
+      if (mounted && loadId == _loadId) setState(() => _error = e is ApiError ? e.message : 'Could not load more');
     } finally {
       if (mounted) setState(() => _loadingMore = false);
     }
@@ -133,8 +154,17 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
     _load();
   }
 
+  void _open(CatalogItem item, {int? position}) => ref.read(routeProvider.notifier).go(
+    DetailRoute(
+      contentId: item.contentId,
+      seed: item,
+      back: LibraryRoute(library: widget.library, tab: widget.tab, restoreContentId: item.contentId, restorePosition: position),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final letters = _letters;
     final session = ref.watch(sessionProvider)!;
     return PopScope(
       canPop: false,
@@ -221,19 +251,28 @@ class _LibraryBrowseScreenState extends ConsumerState<LibraryBrowseScreen> {
           Expanded(
             child: _loading
                 ? const Center(child: PrairieLoadingIndicator())
+                : letters != null
+                ? LetterJumpGrid(
+                    // A new list, by its type filter or a reload, starts over.
+                    key: ObjectKey(letters),
+                    letters: letters,
+                    fetch: (offset, limit, snapshot) => fetchCatalogSlots(
+                      ref.read(apiClientProvider),
+                      session,
+                      _query(offset: offset, limit: limit, snapshot: snapshot),
+                    ),
+                    serverUrl: session.serverUrl,
+                    // Only the list first shown is the one the position was in.
+                    restorePosition: _loadId == 1 ? widget.restorePosition : null,
+                    onOpen: (item, position) => _open(item, position: position),
+                  )
                 : _items.isEmpty
                 ? const Center(child: Text('No titles in this library yet.', style: TextStyle(color: PrairieColors.muted)))
                 : PosterGrid(
                     items: _items,
                     serverUrl: session.serverUrl,
                     restoreContentId: widget.restoreContentId,
-                    onOpen: (item) => ref.read(routeProvider.notifier).go(
-                      DetailRoute(
-                        contentId: item.contentId,
-                        seed: item,
-                        back: LibraryRoute(library: widget.library, tab: widget.tab, restoreContentId: item.contentId),
-                      ),
-                    ),
+                    onOpen: _open,
                   ),
           ),
           if (_hasMore && !_loading)

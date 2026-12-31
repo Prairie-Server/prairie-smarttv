@@ -109,6 +109,7 @@ export 'src/widgets/explore_all_card.dart';
 export 'src/widgets/media_row.dart';
 export 'src/widgets/player_controls.dart';
 export 'src/widgets/player_scrim.dart';
+export 'src/widgets/letter_jump_grid.dart';
 export 'src/widgets/poster_card.dart';
 export 'src/widgets/prairie_loading_indicator.dart';
 export 'src/widgets/shell_nav.dart';
