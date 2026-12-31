@@ -54,6 +54,8 @@ class WatchPartyOpener {
     try {
       final session = _ref.read(sessionProvider);
       if (session != null) watch = await fetchWatchDetail(_ref.read(apiClientProvider), session, contentId);
+      // Before the party is read again below: this takes time too.
+      if (watch != null) await _ref.read(themeMusicControllerProvider).stop();
     } catch (_) {
       // Reported below, unless the party has moved on.
     } finally {
@@ -63,7 +65,6 @@ class WatchPartyOpener {
     if (now == null || now.phase != PartyPhase.playing) return null;
     if (now.selectionRevision != room.selectionRevision) return open();
     if (watch == null) return "Couldn't open the party's video. Try again from the Watch Party screen.";
-    await _ref.read(themeMusicControllerProvider).stop();
     _ref
         .read(routeProvider.notifier)
         .go(

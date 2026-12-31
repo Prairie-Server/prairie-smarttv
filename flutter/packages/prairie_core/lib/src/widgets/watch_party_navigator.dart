@@ -50,7 +50,8 @@ class _WatchPartyNavigatorState extends ConsumerState<WatchPartyNavigator> {
     ref.listen(watchPartyProvider, (_, holder) => _follow(holder));
     ref.listen(routeProvider, (previous, next) {
       // The party changed the page under an open dialog or sheet.
-      if (next is PlayerRoute && next.launch.roomRevision != null) {
+      bool inParty(Object? route) => route is PlayerRoute && route.launch.roomRevision != null;
+      if (previous != next && (inParty(previous) || inParty(next))) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     });

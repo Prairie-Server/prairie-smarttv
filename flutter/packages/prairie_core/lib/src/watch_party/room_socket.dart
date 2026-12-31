@@ -83,7 +83,8 @@ class _IoRoomSocket implements RoomSocket {
 
   @override
   void send(Map<String, Object?> frame) {
-    if (_socket.readyState == WebSocket.open) _socket.add(jsonEncode(frame));
+    if (_socket.readyState != WebSocket.open) throw const WebSocketException('room socket is not open');
+    _socket.add(jsonEncode(frame));
   }
 
   @override

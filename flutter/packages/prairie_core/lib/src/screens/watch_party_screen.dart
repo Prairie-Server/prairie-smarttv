@@ -127,7 +127,7 @@ class _WatchPartyScreenState extends ConsumerState<WatchPartyScreen> {
         text: switch (availability.value?.state) {
           PartyAvailabilityState.notAllowed => "This profile isn't allowed to use Watch Party.",
           PartyAvailabilityState.unsupported => "This server doesn't support Watch Party.",
-          _ => 'Turn on Watch Party in Settings, under Playback.',
+          _ => 'Watch Party is not available right now.',
         },
         actions: [OutlinedButton(autofocus: true, onPressed: _back, child: const Text('Back'))],
       );

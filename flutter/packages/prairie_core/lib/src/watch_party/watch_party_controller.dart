@@ -121,6 +121,8 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
   String? _error;
   List<PartySuggestion> _suggestions = const [];
   bool _suggestionsKnown = false;
+  int _suggestionsVersion = 0;
+  int _suggestionReads = 0;
   final Set<String> _votedIds = {};
   final List<String> _seenActivity = [];
   final _notices = StreamController<String>.broadcast();
@@ -167,7 +169,12 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
     final opened = await _enter(() => _api.createRoom(id));
     if (!opened) return false;
     _pendingRoomId = null;
-    if (contentId != null) await stage(contentId: contentId, fileId: fileId, libraryId: libraryId);
+    if (contentId != null) {
+      final staged = await stage(contentId: contentId, fileId: fileId, libraryId: libraryId);
+      final failure = _error;
+      // The room is open all the same; the host can pick the title again.
+      if (!staged && failure != null && !_disposed) _notices.add(failure);
+    }
     return true;
   }
 
@@ -190,6 +197,8 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
       unawaited(_runSocket(attempt));
       return true;
     } catch (e) {
+      // That id is used up; after any other failure the room may exist.
+      if (e is ApiError && e.code == 'room_ended') _pendingRoomId = null;
       if (!_disposed && attempt == _membership) _error = describePartyError(e);
       return false;
     } finally {
@@ -295,7 +304,11 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
 
   void _setToken(String token) {
     _token = token;
-    final expiry = roomTokenExpiryMs(token);
+    _planRenewal();
+  }
+
+  void _planRenewal() {
+    final expiry = roomTokenExpiryMs(_token);
     final now = clock.serverNow() ?? DateTime.now().millisecondsSinceEpoch;
     final wait = expiry == null
         ? _timing.unknownRenewal
@@ -433,6 +446,7 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
       return null;
     });
     if (sent) {
+      _suggestionsVersion++;
       voted ? _votedIds.add(suggestionId) : _votedIds.remove(suggestionId);
       _changed();
       unawaited(refreshSuggestions());
@@ -444,9 +458,16 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
     final room = _room;
     if (room == null) return;
     final membership = _membership;
+    _suggestionReads++;
     try {
-      final items = await _api.suggestions(room.roomId, _token);
-      if (!_alive(membership)) return;
+      var version = _suggestionsVersion;
+      var items = await _api.suggestions(room.roomId, _token);
+      // A broadcast or vote overtook the reply: read again, but not for ever.
+      for (var retry = 0; retry < 2 && _alive(membership) && version != _suggestionsVersion; retry++) {
+        version = _suggestionsVersion;
+        items = await _api.suggestions(room.roomId, _token);
+      }
+      if (!_alive(membership) || version != _suggestionsVersion) return;
       _suggestions = rankSuggestions(items);
       _suggestionsKnown = true;
       _votedIds
@@ -458,6 +479,8 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
       _changed();
     } catch (_) {
       // The next broadcast or connection brings them.
+    } finally {
+      _suggestionReads--;
     }
   }
 
@@ -598,7 +621,10 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
             for (final item in items.whereType<Map<String, dynamic>>())
               if (item['room_id'] == null || item['room_id'] == roomId) PartySuggestion.fromJson(item),
           ]);
+          _suggestionsVersion++;
           _changed();
+          // Broadcasts don't carry this viewer's own votes.
+          if (!_suggestionsKnown && _suggestionReads == 0) unawaited(refreshSuggestions());
         case 'room_closed':
           _finish(switch (frame['reason']) {
             'not_found' => PartyEndReason.notFound,
@@ -644,6 +670,7 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
     final serverReceived = at('server_received_at');
     final serverSent = at('server_sent_at');
     if (sent == null || serverReceived == null || serverSent == null) return;
+    final first = clock.serverNow() == null;
     final used = clock.addSample(
       sentAtMs: sent.round(),
       receivedAtMs: receivedAt,
@@ -652,6 +679,8 @@ class WatchPartyController extends ChangeNotifier implements RoomLink {
     );
     if (used) {
       _samples++;
+      // Until now the token's expiry was judged by this device's own clock.
+      if (first) _planRenewal();
       _changed();
     }
   }

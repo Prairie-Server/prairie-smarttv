@@ -755,7 +755,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
       ),
     );
-    if (choice == null || choice == activeId) return;
+    if (!mounted || choice == null || choice == activeId) return;
     // The viewer's own pick replaces any buffering step down.
     _qualityBeforeBufferingDrop = null;
     _hideBufferingPill();
@@ -1261,7 +1261,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
       ),
     );
-    if (choice == null || choice == currentIndex) return;
+    if (!mounted || choice == null || choice == currentIndex) return;
     await _chooseAudio(choice, remember: true);
   }
 
@@ -1660,7 +1660,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         ),
       ),
     );
-    if (choice == _selectedSubtitleTrackId) return;
+    if (!mounted || choice == _selectedSubtitleTrackId) return;
     await backend.selectSubtitleTrack(choice);
     var language = '';
     int? nativeOrdinal;
@@ -2895,9 +2895,15 @@ class _RoomPlayer implements RoomPlayerPort {
 
   final _PlayerScreenState _screen;
 
+  /// A seek the party asked for while the stream was loading, which the player
+  /// itself ignores. It runs as soon as the stream is ready.
+  double? _queuedSeek;
+
   @override
   RoomPlayerSample? sample() {
     final s = _screen;
+    final queued = _queuedSeek;
+    if (queued != null && s.mounted && !s._exiting && _ready) seekTo(queued);
     final backend = s._backend;
     final sessionId = s._activeSessionId;
     if (!s.mounted || s._exiting || s._error != null || !s._hasStarted) return null;
@@ -2914,14 +2920,17 @@ class _RoomPlayer implements RoomPlayerPort {
           : backend.isBuffering
           ? RoomPlayerState.buffering
           : RoomPlayerState.ready,
-      seekPending: s._pendingReanchorSeek != null || s._recovering || s._loading || s._nativeSeeksInFlight > 0,
+      seekPending: _queuedSeek != null || s._pendingReanchorSeek != null || s._recovering || s._loading || s._nativeSeeksInFlight > 0,
     );
   }
+
+  bool get _ready => _screen._backend != null && !_screen._recovering && !_screen._loading;
 
   @override
   void seekTo(double seconds) {
     final s = _screen;
     if (s._exiting) return;
+    _queuedSeek = _ready ? null : seconds;
     final total = s._sourceDurationSeconds;
     if (total == null || seconds < total - 1) s._ended = false;
     unawaited(s._seekToPosition(Duration(milliseconds: (seconds * 1000).round()), revealChrome: false));

@@ -285,7 +285,8 @@ class RoomPlaybackBinding {
       return;
     }
     final serverNow = link.clock.serverNow();
-    if (serverNow == null) {
+    // Also when still early: a wait is capped, and the clock may have moved.
+    if (serverNow == null || serverNow < command.executeAtMs) {
       _schedule(pending);
       return;
     }
