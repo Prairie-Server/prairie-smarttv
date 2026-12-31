@@ -97,7 +97,7 @@ class _TrailerCardState extends State<TrailerCard> {
                             child: Padding(
                               padding: const EdgeInsets.all(8),
                               child: Icon(
-                                entry is YouTubeTrailerEntry ? Icons.open_in_new : Icons.play_arrow,
+                                entry is YouTubeTrailerEntry && !entry.video.downloaded ? Icons.open_in_new : Icons.play_arrow,
                                 size: _focused ? 30 : 24,
                                 color: Colors.white,
                               ),

@@ -487,12 +487,16 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     }
   }
 
-  /// A local extra plays here; a YouTube video opens in the TV's YouTube app.
+  /// Local extras and downloaded trailers play here; any other YouTube video
+  /// opens in the TV's YouTube app.
   void _openTrailer(TrailerRailEntry entry) {
     switch (entry) {
       case LocalTrailerEntry(:final extra):
         if (_busyPlay) return;
         _play(extra.contentId, entry.title);
+      case YouTubeTrailerEntry(:final video) when video.downloaded:
+        if (_busyPlay) return;
+        ref.read(routeProvider.notifier).go(TrailerPlayerRoute(contentId: widget.contentId, video: video, back: _selfRoute));
       case final YouTubeTrailerEntry video:
         openYouTubeTrailer(context, ref, video);
     }
