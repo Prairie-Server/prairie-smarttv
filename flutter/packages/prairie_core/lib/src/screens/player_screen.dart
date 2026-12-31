@@ -254,6 +254,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
   /// Opened for a Watch Party: the room decides what plays, when and where.
   bool get _inRoom => widget.launch.roomRevision != null;
+
+  /// Redraws after the room changed playback state from outside this class.
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
   WatchPartyController? _party;
   RoomPlaybackBinding? _room;
   ReceivedCommand? _roomCommand;
@@ -2596,8 +2602,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
-  /// Skip Intro / Watch Intro / Skip Recap·Credits·Preview pill, or the up
-  /// next card, bottom right — above the transport while it is showing.
   /// Who the party is waiting for, so a held picture explains itself.
   Widget _buildPartyStatus() {
     final room = _party?.room;
@@ -2624,6 +2628,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     );
   }
 
+  /// Skip Intro / Watch Intro / Skip Recap·Credits·Preview pill, or the up
+  /// next card, bottom right — above the transport while it is showing.
   Widget _buildMarkerOverlay() {
     Widget? child;
     final next = _nextEpisode;
@@ -2933,7 +2939,7 @@ class _RoomPlayer implements RoomPlayerPort {
     if (backend != null && !s._loading && !(playing && s._ended)) {
       unawaited((playing ? backend.play() : backend.pause()).catchError((Object _) {}));
     }
-    if (s.mounted) s.setState(() {});
+    s._refresh();
   }
 
   @override

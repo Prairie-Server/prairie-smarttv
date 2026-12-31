@@ -1,11 +1,9 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prairie_core/src/api/api_client.dart';
 import 'package:prairie_core/src/models/auth.dart';
-import 'package:prairie_core/src/watch_party/room_socket.dart';
 import 'package:prairie_core/src/watch_party/watch_party_api.dart';
 import 'package:prairie_core/src/watch_party/watch_party_controller.dart';
 import 'package:prairie_core/src/watch_party/watch_party_models.dart';
@@ -255,8 +253,9 @@ void main() {
           200,
         );
       }
-      if (r.uri.path == '/api/v2/playback/capabilities')
+      if (r.uri.path == '/api/v2/playback/capabilities') {
         return jsonResponse('{"state":"available","allowed":true,"features":[$features]}', 200);
+      }
       return null;
     });
     final api = WatchPartyApi(
