@@ -147,7 +147,13 @@ class _CollectionBrowseScreenState extends ConsumerState<CollectionBrowseScreen>
   }
 
   Future<void> _rename() async {
-    final name = await showCollectionNameDialog(context, title: 'Rename collection', confirmLabel: 'Rename', initialName: _title);
+    final name = await showCollectionNameDialog(
+      context,
+      title: 'Rename collection',
+      confirmLabel: 'Rename',
+      confirmIcon: Icons.edit_outlined,
+      initialName: _title,
+    );
     if (name == null || name == _title || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -167,6 +173,7 @@ class _CollectionBrowseScreenState extends ConsumerState<CollectionBrowseScreen>
       title: 'Delete collection?',
       message: '“$_title” will be deleted. Its titles stay in your library.',
       confirmLabel: 'Delete',
+      confirmIcon: Icons.delete_outline,
     );
     if (!confirmed || !mounted) return;
     setState(() => _busy = true);
@@ -186,6 +193,7 @@ class _CollectionBrowseScreenState extends ConsumerState<CollectionBrowseScreen>
       title: 'Remove from collection?',
       message: 'Remove “${item.title}” from “$_title”?',
       confirmLabel: 'Remove',
+      confirmIcon: Icons.playlist_remove,
     );
     if (!confirmed || !mounted) return;
     try {

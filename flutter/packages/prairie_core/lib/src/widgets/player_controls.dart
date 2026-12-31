@@ -65,10 +65,11 @@ class PlayerTransportCluster extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
-              TextButton(
+              TextButton.icon(
                 style: playerTransportStyle(PrairieColors.ink),
                 onPressed: onSkipBack,
-                child: Text('-${seconds}s', style: label),
+                icon: const Icon(Icons.fast_rewind),
+                label: Text('-${seconds}s', style: label),
               ),
               const SizedBox(width: 8),
             ],
@@ -86,10 +87,11 @@ class PlayerTransportCluster extends StatelessWidget {
           child: Row(
             children: [
               const SizedBox(width: 8),
-              TextButton(
+              TextButton.icon(
                 style: playerTransportStyle(PrairieColors.ink),
                 onPressed: onSkipForward,
-                child: Text('+${seconds}s', style: label),
+                icon: const Icon(Icons.fast_forward),
+                label: Text('+${seconds}s', style: label),
               ),
               if (onNextEpisode != null) ...[
                 const SizedBox(width: 8),
@@ -120,10 +122,10 @@ class PlayerSkipButton extends StatelessWidget {
   const PlayerSkipButton({
     super.key,
     required this.label,
+    required this.icon,
     required this.onPressed,
     this.focusNode,
     this.caption,
-    this.icon = Icons.fast_forward,
   });
 
   final String label;
@@ -204,7 +206,11 @@ class PlayerUpNextCard extends StatelessWidget {
                 children: [
                   _PlayerPillButton(label: 'Play now', icon: Icons.skip_next, onPressed: onPlayNow, focusNode: playFocus),
                   const SizedBox(width: 10),
-                  _PlayerPillButton(label: left == null ? 'Dismiss' : 'Cancel', onPressed: onDismiss),
+                  _PlayerPillButton(
+                    label: left == null ? 'Dismiss' : 'Cancel',
+                    icon: Icons.close,
+                    onPressed: onDismiss,
+                  ),
                 ],
               ),
             ],
@@ -216,12 +222,12 @@ class PlayerUpNextCard extends StatelessWidget {
 }
 
 class _PlayerPillButton extends StatelessWidget {
-  const _PlayerPillButton({required this.label, required this.onPressed, this.focusNode, this.icon});
+  const _PlayerPillButton({required this.label, required this.icon, required this.onPressed, this.focusNode});
 
   final String label;
   final VoidCallback onPressed;
   final FocusNode? focusNode;
-  final IconData? icon;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -234,15 +240,12 @@ class _PlayerPillButton extends StatelessWidget {
       shape: WidgetStatePropertyAll(StadiumBorder(side: BorderSide(color: PrairieColors.ink.withValues(alpha: 0.35)))),
     );
     const text = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
-    final iconData = icon;
-    return iconData == null
-        ? TextButton(focusNode: focusNode, style: style, onPressed: onPressed, child: Text(label, style: text))
-        : TextButton.icon(
-            focusNode: focusNode,
-            style: style,
-            onPressed: onPressed,
-            icon: Icon(iconData, size: 20),
-            label: Text(label, style: text),
-          );
+    return TextButton.icon(
+      focusNode: focusNode,
+      style: style,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      label: Text(label, style: text),
+    );
   }
 }

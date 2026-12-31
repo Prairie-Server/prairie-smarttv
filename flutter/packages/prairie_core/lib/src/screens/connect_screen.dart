@@ -408,7 +408,11 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           ),
           const SizedBox(height: 20),
           switch (_quickConnect) {
-            _QuickConnectIdle() => ElevatedButton(onPressed: _startQuickConnect, child: const Text('Show QR code')),
+            _QuickConnectIdle() => ElevatedButton.icon(
+              onPressed: _startQuickConnect,
+              icon: const Icon(Icons.qr_code),
+              label: const Text('Show QR code'),
+            ),
             _QuickConnectStarting() => const Text('Generating code…', style: TextStyle(color: PrairieColors.muted)),
             _QuickConnectWaiting(:final session, :final renewed) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -434,7 +438,11 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextButton(onPressed: _stopQuickConnect, child: const Text('Cancel')),
+                TextButton.icon(
+                  onPressed: _stopQuickConnect,
+                  icon: const Icon(Icons.close),
+                  label: const Text('Cancel'),
+                ),
               ],
             ),
             _QuickConnectDeclined() => Column(
@@ -460,7 +468,11 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
               children: [
                 Text(message, style: const TextStyle(color: PrairieColors.danger)),
                 const SizedBox(height: 12),
-                ElevatedButton(onPressed: _startQuickConnect, child: const Text('Try again')),
+                ElevatedButton.icon(
+                  onPressed: _startQuickConnect,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Try again'),
+                ),
               ],
             ),
           },

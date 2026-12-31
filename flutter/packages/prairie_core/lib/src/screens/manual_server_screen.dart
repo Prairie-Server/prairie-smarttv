@@ -156,9 +156,10 @@ class _ManualServerScreenState extends ConsumerState<ManualServerScreen> {
                   style: const TextStyle(color: PrairieColors.muted, fontSize: 13),
                 ),
                 const SizedBox(height: 24),
-                ElevatedButton(
+                ElevatedButton.icon(
                   onPressed: _checking ? null : _continue,
-                  child: Text(_checking ? 'Checking…' : 'Continue'),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: Text(_checking ? 'Checking…' : 'Continue'),
                 ),
               ],
             ),

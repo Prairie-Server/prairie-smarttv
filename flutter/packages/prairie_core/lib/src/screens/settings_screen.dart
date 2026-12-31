@@ -906,46 +906,49 @@ class _SectionButtonState extends State<_SectionButton> {
     final selected = widget.selected;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: focused
-            ? PrairieColors.focusFill
-            : selected
-                ? PrairieColors.amber.withValues(alpha: 0.14)
-                : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          focusNode: widget.focusNode,
-          onTap: widget.onTap,
+      child: Semantics(
+        selected: selected,
+        child: Material(
+          color: focused
+              ? PrairieColors.focusFill
+              : selected
+                  ? PrairieColors.amber.withValues(alpha: 0.14)
+                  : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          onFocusChange: (value) => setState(() => _focused = value),
-          // See _SettingsRow: without this, the theme's default light-amber
-          // focusColor washes out over PrairieColors.focusFill.
-          focusColor: Colors.transparent,
-          splashFactory: NoSplash.splashFactory,
-          highlightColor: Colors.transparent,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: focused
-                    ? PrairieColors.ink.withValues(alpha: 0.85)
-                    : selected
-                        ? PrairieColors.amber.withValues(alpha: 0.45)
-                        : Colors.transparent,
-                width: focused ? 3 : 1,
+          child: InkWell(
+            focusNode: widget.focusNode,
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(12),
+            onFocusChange: (value) => setState(() => _focused = value),
+            // See _SettingsRow: without this, the theme's default light-amber
+            // focusColor washes out over PrairieColors.focusFill.
+            focusColor: Colors.transparent,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: focused
+                      ? PrairieColors.ink.withValues(alpha: 0.85)
+                      : selected
+                          ? PrairieColors.amber.withValues(alpha: 0.45)
+                          : Colors.transparent,
+                  width: focused ? 3 : 1,
+                ),
               ),
-            ),
-            child: Text(
-              widget.label,
-              // Focused text stays high-contrast ink (white) — using amber
-              // here nearly matched the amber focus wash/ring, making the
-              // label hard to read. Amber is reserved for the unfocused
-              // "selected section" indicator, which never overlaps focus.
-              style: TextStyle(
-                color: focused ? PrairieColors.ink : selected ? PrairieColors.amberBright : PrairieColors.ink,
-                fontWeight: focused || selected ? FontWeight.w700 : FontWeight.w500,
+              child: Text(
+                widget.label,
+                // Focused text stays high-contrast ink (white) — using amber
+                // here nearly matched the amber focus wash/ring, making the
+                // label hard to read. Amber is reserved for the unfocused
+                // "selected section" indicator, which never overlaps focus.
+                style: TextStyle(
+                  color: focused ? PrairieColors.ink : selected ? PrairieColors.amberBright : PrairieColors.ink,
+                  fontWeight: focused || selected ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
           ),
