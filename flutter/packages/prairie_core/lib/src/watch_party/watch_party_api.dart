@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:prairie_core/src/api/api_client.dart';
+import 'package:prairie_core/src/api/api_error.dart';
 import 'package:prairie_core/src/models/auth.dart';
 import 'package:prairie_core/src/watch_party/watch_party_models.dart';
 
@@ -77,10 +78,17 @@ class WatchPartyApi {
   String _room(String roomId, [String suffix = '']) => '$_base/rooms/${Uri.encodeComponent(roomId)}$suffix';
 
   Future<PartyAvailability> availability() async {
-    final documents = await Future.wait([
-      _send('GET', '$_base/capabilities'),
-      _send('GET', '/api/v2/playback/capabilities'),
-    ]);
+    final List<Map<String, dynamic>> documents;
+    try {
+      documents = await Future.wait([
+        _send('GET', '$_base/capabilities'),
+        _send('GET', '/api/v2/playback/capabilities'),
+      ]);
+    } on ApiError catch (e) {
+      // A server from before Watch Party has no such route.
+      if (e.status == 404) return const PartyAvailability(PartyAvailabilityState.unsupported);
+      rethrow;
+    }
     final room = PartyCapabilities.fromJson(documents[0]);
     final playback = documents[1];
     final features = playback['features'];
