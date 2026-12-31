@@ -71,6 +71,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _snapshot = results.snapshot;
     _boxSets = results.boxSets;
     _requestable = results.requestable;
+    _scroll.dispose();
     _scroll = ScrollController(initialScrollOffset: results.scrollOffset);
 
     final route = widget.route;
