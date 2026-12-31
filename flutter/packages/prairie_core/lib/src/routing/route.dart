@@ -110,10 +110,47 @@ class CollectionRoute extends Route {
 }
 
 class SearchRoute extends Route {
-  const SearchRoute({this.restoreContentId});
+  const SearchRoute({this.results, this.restoreContentId, this.restoreBoxSetId, this.restoreRequestKey});
+
+  /// The search to show again when returning from one of its results. Null
+  /// opens an empty search, as the Search tab does.
+  final SearchResults? results;
 
   /// When returning from item details, focus the card with this content id.
   final String? restoreContentId;
+
+  /// When returning from a box set, focus its card.
+  final String? restoreBoxSetId;
+
+  /// When returning from a title to request, focus the card with this
+  /// [RequestTitle.key].
+  final String? restoreRequestKey;
+}
+
+/// What Search was showing when one of its results was opened, so Back can
+/// show it again.
+class SearchResults {
+  const SearchResults({
+    required this.query,
+    this.items = const [],
+    this.read = 0,
+    this.hasMore = false,
+    this.snapshot,
+    this.boxSets = const [],
+    this.requestable = const [],
+    this.scrollOffset = 0,
+  });
+
+  final String query;
+  final List<CatalogItem> items;
+
+  /// How many titles the server had sent: where the next page starts.
+  final int read;
+  final bool hasMore;
+  final String? snapshot;
+  final List<BoxSet> boxSets;
+  final List<RequestTitle> requestable;
+  final double scrollOffset;
 }
 
 class CalendarRoute extends Route {

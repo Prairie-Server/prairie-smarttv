@@ -1,5 +1,6 @@
 import 'package:prairie_core/src/api/api_client.dart';
 import 'package:prairie_core/src/api/api_error.dart';
+import 'package:prairie_core/src/api/catalog_api.dart';
 import 'package:prairie_core/src/models/auth.dart';
 
 ApiClientOptions _sessionOptions(PrairieSession session) => ApiClientOptions(
@@ -136,6 +137,7 @@ class RequestTitle {
     this.libraryContentId,
     this.request = const RequestState(),
     this.seasons = const [],
+    this.videos = const [],
   });
 
   final int tmdbId;
@@ -160,6 +162,10 @@ class RequestTitle {
   /// A series' seasons, on its request page only (empty elsewhere).
   final List<RequestSeason> seasons;
 
+  /// Trailers and clips, on the title's request page only. Empty from a
+  /// server that doesn't send them.
+  final List<ItemVideo> videos;
+
   bool get inLibrary => availability == 'available';
 
   /// Discover rows and search can hold the same title twice (as a movie
@@ -181,6 +187,10 @@ class RequestTitle {
       for (final season in json['seasons'] is List ? json['seasons'] as List : const [])
         if (season is Map<String, dynamic>) RequestSeason.fromJson(season),
     ]..sort((a, b) => a.seasonNumber.compareTo(b.seasonNumber)),
+    videos: [
+      for (final video in json['videos'] is List ? json['videos'] as List : const [])
+        if (video is Map<String, dynamic>) ItemVideo.fromJson(video),
+    ],
   );
 
   RequestTitle withRequest(RequestState next) => RequestTitle(
@@ -195,6 +205,7 @@ class RequestTitle {
     libraryContentId: libraryContentId,
     request: next,
     seasons: seasons,
+    videos: videos,
   );
 }
 

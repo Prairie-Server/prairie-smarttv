@@ -590,7 +590,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
 
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    showNotice(context, message);
   }
 
   /// Picks one of the profile's own manual collections (or makes a new one)

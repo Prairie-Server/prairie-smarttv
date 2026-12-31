@@ -140,7 +140,7 @@ class AppRoot extends ConsumerWidget {
         tab: tab,
         restoreContentId: restoreContentId,
       ),
-      SearchRoute(:final restoreContentId) => SearchScreen(restoreContentId: restoreContentId),
+      final SearchRoute route => SearchScreen(route: route),
       CalendarRoute(:final restoreContentId) => CalendarScreen(restoreContentId: restoreContentId),
       ForYouRoute(:final restoreContentId) => ForYouScreen(restoreContentId: restoreContentId),
       LiveTvRoute(:final tab, :final restoreChannelId) => LiveTvScreen(initialTab: tab, restoreChannelId: restoreChannelId),

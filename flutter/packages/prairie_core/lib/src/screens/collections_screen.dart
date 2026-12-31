@@ -94,7 +94,7 @@ class _CollectionsScreenState extends ConsumerState<CollectionsScreen> {
 
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
+    showNotice(context, message);
   }
 
   Future<void> _create() async {

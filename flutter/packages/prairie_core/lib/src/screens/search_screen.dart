@@ -4,11 +4,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prairie_core/prairie_core.dart';
 
+/// Builds a whole row, so the card Back returns to exists to take the focus.
+const _restoreCacheExtent = 100000.0;
+
 /// Mirrors SearchScreen.tsx.
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({super.key, this.restoreContentId});
+  const SearchScreen({super.key, this.route = const SearchRoute()});
 
-  final String? restoreContentId;
+  final SearchRoute route;
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -39,11 +42,72 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   /// Bumped per search so a slow answer to an older query is dropped.
   int _generation = 0;
 
+  /// On the box set or request card that Back returns to. The grid holds the
+  /// focus of its own cards.
+  final _restoreFocus = FocusNode(debugLabel: 'search-restore');
+  var _scroll = ScrollController();
+  String? _restoreContentId;
+  String? _restoreBoxSetId;
+  String? _restoreRequestKey;
+
+  /// Whether Back returned to a card that's still among the results, which
+  /// takes the focus the keyboard button has otherwise.
+  bool get _restoring => _restoreContentId != null || _restoreBoxSetId != null || _restoreRequestKey != null;
+
   @override
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    final results = widget.route.results;
+    if (results != null) _restore(results);
   }
+
+  void _restore(SearchResults results) {
+    _controller.text = results.query;
+    _submitted = results.query;
+    _items = results.items;
+    _read = results.read;
+    _hasMore = results.hasMore;
+    _snapshot = results.snapshot;
+    _boxSets = results.boxSets;
+    _requestable = results.requestable;
+    _scroll = ScrollController(initialScrollOffset: results.scrollOffset);
+
+    final route = widget.route;
+    if (_items.any((item) => item.contentId == route.restoreContentId)) {
+      _restoreContentId = route.restoreContentId;
+    } else if (_boxSets.any((boxSet) => boxSet.id == route.restoreBoxSetId)) {
+      _restoreBoxSetId = route.restoreBoxSetId;
+    } else if (_requestable.any((title) => title.key == route.restoreRequestKey)) {
+      _restoreRequestKey = route.restoreRequestKey;
+    }
+    if (_restoreBoxSetId != null || _restoreRequestKey != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _restoreFocus.requestFocus();
+      });
+    }
+    // The viewer may have left before these arrived, or just requested one of
+    // the titles. The rows already here stay up until the answers come.
+    _searchBoxSets(_submitted, _generation);
+    _searchRequestable(_submitted, _generation);
+  }
+
+  /// Where Back from one of the results leads: this search, as it is now.
+  SearchRoute _backRoute({String? contentId, String? boxSetId, String? requestKey}) => SearchRoute(
+    results: SearchResults(
+      query: _submitted,
+      items: _items,
+      read: _read,
+      hasMore: _hasMore,
+      snapshot: _snapshot,
+      boxSets: _boxSets,
+      requestable: _requestable,
+      scrollOffset: _scroll.hasClients ? _scroll.offset : 0,
+    ),
+    restoreContentId: contentId,
+    restoreBoxSetId: boxSetId,
+    restoreRequestKey: requestKey,
+  );
 
   @override
   void dispose() {
@@ -51,6 +115,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _controller.dispose();
     _fieldFocus.dispose();
     _entryFocus.dispose();
+    _restoreFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -74,7 +140,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Future<void> _submit() async {
     final q = _controller.text.trim();
     final generation = ++_generation;
+    // The new results start at the top, not where Back left the old ones.
+    final oldScroll = _scroll;
+    WidgetsBinding.instance.addPostFrameCallback((_) => oldScroll.dispose());
     setState(() {
+      _scroll = ScrollController();
+      _restoreContentId = null;
+      _restoreBoxSetId = null;
+      _restoreRequestKey = null;
       _submitted = q;
       _boxSets = [];
       _requestable = [];
@@ -143,10 +216,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return MediaRow<RequestTitle>(
       title: 'Available to request',
       items: _requestable,
+      cacheExtent: _restoreRequestKey == null ? null : _restoreCacheExtent,
       itemBuilder: (context, title, index) => RequestTitleCard(
         title: title,
         serverUrl: serverUrl,
-        onTap: () => ref.read(routeProvider.notifier).go(RequestTitleRoute(title: title, back: const SearchRoute())),
+        focusNode: title.key == _restoreRequestKey ? _restoreFocus : null,
+        onTap: () => ref
+            .read(routeProvider.notifier)
+            .go(
+              RequestTitleRoute(
+                title: title,
+                back: _backRoute(requestKey: title.key),
+              ),
+            ),
       ),
     );
   }
@@ -161,12 +243,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         title: 'Box sets',
         items: _boxSets,
         escapeUpFocusNode: _entryFocus,
+        cacheExtent: _restoreBoxSetId == null ? null : _restoreCacheExtent,
         itemBuilder: (context, boxSet, index) => PosterCard(
           title: boxSet.title,
           subtitle: boxSet.cardCaption,
           posterUrl: boxSet.posterUrl,
           serverUrl: serverUrl,
-          onTap: () => ref.read(routeProvider.notifier).go(BoxSetRoute(boxSet: boxSet, back: const SearchRoute())),
+          focusNode: boxSet.id == _restoreBoxSetId ? _restoreFocus : null,
+          onTap: () => ref
+              .read(routeProvider.notifier)
+              .go(
+                BoxSetRoute(
+                  boxSet: boxSet,
+                  back: _backRoute(boxSetId: boxSet.id),
+                ),
+              ),
         ),
       ),
     );
@@ -219,7 +310,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       // the on-screen keyboard until the viewer opts in.
                       suffixIcon: IconButton(
                         focusNode: _entryFocus,
-                        autofocus: true,
+                        autofocus: !_restoring,
                         icon: const Icon(Icons.keyboard),
                         tooltip: 'Enter search text',
                         onPressed: () => _fieldFocus.requestFocus(),
@@ -242,14 +333,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 : PosterGrid(
                     items: _items,
                     serverUrl: session.serverUrl,
-                    restoreContentId: widget.restoreContentId,
+                    controller: _scroll,
+                    restoreContentId: _restoreContentId,
+                    autofocusFirst: _restoreBoxSetId == null && _restoreRequestKey == null,
                     header: _resultsHeader(session.serverUrl),
                     footer: _resultsFooter(session.serverUrl),
                     onOpen: (item) => ref.read(routeProvider.notifier).go(
                       DetailRoute(
                         contentId: item.contentId,
                         seed: item,
-                        back: SearchRoute(restoreContentId: item.contentId),
+                        back: _backRoute(contentId: item.contentId),
                       ),
                     ),
                   ),
