@@ -137,7 +137,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       child: Row(
                         children: [
                           Expanded(child: Text(_error!, style: const TextStyle(color: PrairieColors.danger))),
-                          TextButton(autofocus: update == null, onPressed: _load, child: const Text('Try again')),
+                          TextButton.icon(
+                            autofocus: update == null,
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try again'),
+                          ),
                         ],
                       ),
                     )

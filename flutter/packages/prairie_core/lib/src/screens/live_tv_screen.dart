@@ -284,36 +284,39 @@ class _LiveTvTabPillState extends State<_LiveTvTabPill> {
   Widget build(BuildContext context) {
     final focused = _focused;
     final active = widget.active;
-    return Material(
-      color: focused
-          ? PrairieColors.focusFill
-          : active
-              ? PrairieColors.amber
-              : PrairieColors.bgElevated.withValues(alpha: 0.72),
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        focusNode: widget.focusNode,
-        onTap: widget.onTap,
+    return Semantics(
+      selected: active,
+      child: Material(
+        color: focused
+            ? PrairieColors.focusFill
+            : active
+                ? PrairieColors.amber
+                : PrairieColors.bgElevated.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(999),
-        onFocusChange: (value) => setState(() => _focused = value),
-        focusColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        splashFactory: NoSplash.splashFactory,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: focused ? PrairieColors.ink.withValues(alpha: 0.85) : Colors.transparent,
-              width: focused ? 3 : 1,
+        child: InkWell(
+          focusNode: widget.focusNode,
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(999),
+          onFocusChange: (value) => setState(() => _focused = value),
+          focusColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: focused ? PrairieColors.ink.withValues(alpha: 0.85) : Colors.transparent,
+                width: focused ? 3 : 1,
+              ),
             ),
-          ),
-          child: Text(
-            widget.label,
-            style: TextStyle(
-              color: (active && !focused) ? PrairieColors.bg : PrairieColors.ink,
-              fontWeight: focused || active ? FontWeight.w700 : FontWeight.w500,
+            child: Text(
+              widget.label,
+              style: TextStyle(
+                color: (active && !focused) ? PrairieColors.bg : PrairieColors.ink,
+                fontWeight: focused || active ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
         ),
@@ -852,6 +855,7 @@ class _RecordingsList extends StatelessWidget {
     'completed' => 'Completed',
     'failed' => 'Failed',
     'cancelled' || 'canceled' => 'Cancelled',
-    _ => status,
+    '' => '',
+    final code => code[0].toUpperCase() + code.substring(1).replaceAll('_', ' '),
   };
 }

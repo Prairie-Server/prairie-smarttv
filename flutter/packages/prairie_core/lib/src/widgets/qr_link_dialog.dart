@@ -31,7 +31,12 @@ Future<void> showQrLinkDialog(
         ],
       ),
       actions: [
-        TextButton(autofocus: true, onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        TextButton.icon(
+          autofocus: true,
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.close),
+          label: const Text('Close'),
+        ),
       ],
     ),
   );

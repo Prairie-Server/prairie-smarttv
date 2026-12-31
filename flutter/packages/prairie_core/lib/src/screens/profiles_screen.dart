@@ -87,14 +87,16 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
             style: const TextStyle(color: PrairieColors.muted),
           ),
           actions: [
-            TextButton(
+            TextButton.icon(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Ask Every Time'),
+              icon: const Icon(Icons.group),
+              label: const Text('Ask Every Time'),
             ),
-            ElevatedButton(
+            ElevatedButton.icon(
               autofocus: true,
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Remember'),
+              icon: const Icon(Icons.check),
+              label: const Text('Remember'),
             ),
           ],
         ),
@@ -228,12 +230,13 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
                           const SizedBox(height: 16),
                           Row(
                             children: [
-                              ElevatedButton(
+                              ElevatedButton.icon(
                                 onPressed: _busy ? null : _submitPin,
-                                child: Text(_busy ? 'Checking…' : 'Continue'),
+                                icon: const Icon(Icons.arrow_forward),
+                                label: Text(_busy ? 'Checking…' : 'Continue'),
                               ),
                               const SizedBox(width: 12),
-                              TextButton(
+                              TextButton.icon(
                                 onPressed: _busy
                                     ? null
                                     : () => setState(() {
@@ -241,7 +244,8 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
                                         _pinController.clear();
                                         _error = null;
                                       }),
-                                child: const Text('Cancel', style: TextStyle(color: PrairieColors.muted)),
+                                icon: const Icon(Icons.close, color: PrairieColors.muted),
+                                label: const Text('Cancel', style: TextStyle(color: PrairieColors.muted)),
                               ),
                             ],
                           ),
@@ -250,9 +254,10 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
                     ),
                   if (hasSession && !widget.atLaunch && _pinProfile == null) ...[
                     const SizedBox(height: 32),
-                    TextButton(
+                    TextButton.icon(
                       onPressed: () => ref.read(routeProvider.notifier).go(const HomeRoute()),
-                      child: const Text('Cancel', style: TextStyle(color: PrairieColors.muted)),
+                      icon: const Icon(Icons.close, color: PrairieColors.muted),
+                      label: const Text('Cancel', style: TextStyle(color: PrairieColors.muted)),
                     ),
                   ],
                 ],

@@ -615,7 +615,12 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
       if (choice == null || !mounted) return;
       var target = choice.collection;
       if (target == null) {
-        final name = await showCollectionNameDialog(context, title: 'New collection', confirmLabel: 'Create');
+        final name = await showCollectionNameDialog(
+          context,
+          title: 'New collection',
+          confirmLabel: 'Create',
+          confirmIcon: Icons.add,
+        );
         if (name == null || !mounted) return;
         target = await createCollection(client, session, name);
       }

@@ -42,6 +42,10 @@ Future<void> _open(WidgetTester tester, List<RequestSeasonsPick?> answers) async
   await tester.pumpAndSettle();
 }
 
+/// `ElevatedButton.icon` builds a subclass, which `widgetWithText` does not match.
+Finder _requestButton() =>
+    find.ancestor(of: find.text('Request'), matching: find.bySubtype<ElevatedButton>());
+
 void main() {
   testWidgets('kept as offered, the server picks the aired missing seasons', (tester) async {
     final answers = <RequestSeasonsPick?>[];
@@ -50,7 +54,7 @@ void main() {
     expect(find.text('All seasons'), findsOneWidget);
     expect(find.text('2011 · 10 episodes · In library'), findsOneWidget);
     expect(find.text('2027 · 10 episodes · Not aired yet'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Request'));
+    await tester.tap(_requestButton());
     await tester.pumpAndSettle();
     expect(answers, hasLength(1));
     expect(answers.single!.seasons, isNull);
@@ -63,7 +67,7 @@ void main() {
     await tester.tap(find.text('Season 2'));
     await tester.tap(find.text('Season 4'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Request'));
+    await tester.tap(_requestButton());
     await tester.pumpAndSettle();
     expect(answers.single!.seasons, [3, 4]);
   });

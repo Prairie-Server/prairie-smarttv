@@ -2329,7 +2329,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           // has nowhere reliable to land and the D-pad OK
                           // button does nothing, stranding the viewer on the
                           // error screen.
-                          ElevatedButton(autofocus: true, onPressed: _exit, child: const Text('Back')),
+                          ElevatedButton.icon(
+                            autofocus: true,
+                            onPressed: _exit,
+                            icon: const Icon(Icons.arrow_back),
+                            label: const Text('Back'),
+                          ),
                         ],
                       ),
                     ),
@@ -2504,6 +2509,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       child = PlayerSkipButton(
         label: _introPromptIsUndo ? 'Watch Intro' : 'Skip Intro',
         caption: _introPromptIsUndo ? 'Intro skipped' : null,
+        icon: _introPromptIsUndo ? Icons.replay : Icons.fast_forward,
         focusNode: _overlayFocus,
         onPressed: _onIntroPromptPressed,
       );
@@ -2522,6 +2528,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           MarkerKind.credits => 'Skip Credits',
           _ => 'Skip Preview',
         },
+        icon: Icons.fast_forward,
         focusNode: _overlayFocus,
         onPressed: () {
           _resolvedMarkers.add(manual.key);
