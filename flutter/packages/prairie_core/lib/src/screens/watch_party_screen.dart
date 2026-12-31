@@ -65,8 +65,17 @@ class _WatchPartyScreenState extends ConsumerState<WatchPartyScreen> {
         ),
         content: const Text('Playback stops for everyone.', style: TextStyle(color: PrairieColors.muted)),
         actions: [
-          TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('End party')),
+          TextButton.icon(
+            autofocus: true,
+            onPressed: () => Navigator.pop(context, false),
+            icon: const Icon(Icons.close),
+            label: const Text('Cancel'),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.pop(context, true),
+            icon: const Icon(Icons.stop_circle_outlined),
+            label: const Text('End party'),
+          ),
         ],
       ),
     );
@@ -99,12 +108,18 @@ class _WatchPartyScreenState extends ConsumerState<WatchPartyScreen> {
         text: describePartyEnd(ended),
         actions: [
           if (ended.canRejoin)
-            ElevatedButton(
+            ElevatedButton.icon(
               autofocus: true,
               onPressed: () => _run(party, () => party.join(ended.code)),
-              child: Text(party.busy ? 'Rejoining…' : 'Rejoin'),
+              icon: const Icon(Icons.login),
+              label: Text(party.busy ? 'Rejoining…' : 'Rejoin'),
             ),
-          OutlinedButton(autofocus: !ended.canRejoin, onPressed: party.dismissEnded, child: const Text('OK')),
+          OutlinedButton.icon(
+            autofocus: !ended.canRejoin,
+            onPressed: party.dismissEnded,
+            icon: const Icon(Icons.check),
+            label: const Text('OK'),
+          ),
         ],
       );
     } else if (availability.isLoading) {
@@ -114,10 +129,11 @@ class _WatchPartyScreenState extends ConsumerState<WatchPartyScreen> {
         key: const ValueKey('error'),
         text: "Couldn't check whether Watch Party is available on this server.",
         actions: [
-          ElevatedButton(
+          ElevatedButton.icon(
             autofocus: true,
             onPressed: () => ref.invalidate(watchPartyAvailabilityProvider),
-            child: const Text('Try again'),
+            icon: const Icon(Icons.refresh),
+            label: const Text('Try again'),
           ),
         ],
       );
@@ -129,7 +145,14 @@ class _WatchPartyScreenState extends ConsumerState<WatchPartyScreen> {
           PartyAvailabilityState.unsupported => "This server doesn't support Watch Party.",
           _ => 'Watch Party is not available right now.',
         },
-        actions: [OutlinedButton(autofocus: true, onPressed: _back, child: const Text('Back'))],
+        actions: [
+          OutlinedButton.icon(
+            autofocus: true,
+            onPressed: _back,
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('Back'),
+          ),
+        ],
       );
     } else {
       body = _Message(
@@ -509,19 +532,29 @@ class _SuggestionRow extends StatelessWidget {
             const SizedBox(width: 12),
           ],
           if (rules.canVote(votesKnown: party.suggestionsKnown))
-            TextButton(
+            TextButton.icon(
               onPressed: () => run(() => party.vote(suggestion.id, voted: !voted)),
-              child: Text(voted ? 'Remove vote' : 'Vote'),
+              icon: Icon(voted ? Icons.thumb_up : Icons.thumb_up_outlined),
+              label: Text(voted ? 'Remove vote' : 'Vote'),
             ),
           if (rules.canPromote)
-            TextButton(onPressed: () => run(() => party.promote(suggestion.id)), child: const Text('Pick this')),
+            TextButton.icon(
+              onPressed: () => run(() => party.promote(suggestion.id)),
+              icon: const Icon(Icons.check),
+              label: const Text('Pick this'),
+            ),
           if (rules.canStage)
-            TextButton(
+            TextButton.icon(
               onPressed: () => run(() => party.stage(contentId: suggestion.contentId)),
-              child: const Text('Pick this'),
+              icon: const Icon(Icons.check),
+              label: const Text('Pick this'),
             ),
           if (rules.canRemove(suggestion))
-            TextButton(onPressed: () => run(() => party.removeSuggestion(suggestion.id)), child: const Text('Remove')),
+            TextButton.icon(
+              onPressed: () => run(() => party.removeSuggestion(suggestion.id)),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Remove'),
+            ),
         ],
       ),
     );

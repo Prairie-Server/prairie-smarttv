@@ -116,33 +116,58 @@ class _PartyCodeDialogState extends State<PartyCodeDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final character in partyCodeAlphabet.substring(row, row + 8).split(''))
-                    Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: SizedBox(
-                        width: 48,
-                        height: 44,
-                        child: TextButton(
-                          autofocus: character == partyCodeAlphabet[0],
-                          style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: PrairieColors.ink),
-                          onPressed: () => _type(character),
-                          child: Text(character, style: const TextStyle(fontSize: 20)),
-                        ),
-                      ),
+                    _KeypadButton(
+                      character: character,
+                      autofocus: character == partyCodeAlphabet[0],
+                      onPressed: () => _type(character),
                     ),
                 ],
               ),
           ],
         ),
         actions: [
-          TextButton(onPressed: _code.isEmpty || _busy ? null : _delete, child: const Text('Delete')),
-          TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
+          TextButton.icon(
+            onPressed: _code.isEmpty || _busy ? null : _delete,
+            icon: const Icon(Icons.backspace_outlined),
+            label: const Text('Delete'),
+          ),
+          TextButton.icon(
+            onPressed: _busy ? null : () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+            label: const Text('Cancel'),
+          ),
+          ElevatedButton.icon(
             focusNode: _joinFocus,
             onPressed: complete && !_busy ? _join : null,
-            child: Text(_busy ? 'Joining…' : 'Join party'),
+            icon: const Icon(Icons.login),
+            label: Text(_busy ? 'Joining…' : 'Join party'),
           ),
         ],
       ),
     );
   }
+}
+
+/// One character of the on-screen code keypad.
+class _KeypadButton extends StatelessWidget {
+  const _KeypadButton({required this.character, required this.autofocus, required this.onPressed});
+
+  final String character;
+  final bool autofocus;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(4),
+    child: SizedBox(
+      width: 48,
+      height: 44,
+      child: TextButton(
+        autofocus: autofocus,
+        style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: PrairieColors.ink),
+        onPressed: onPressed,
+        child: Text(character, style: const TextStyle(fontSize: 20)),
+      ),
+    ),
+  );
 }
