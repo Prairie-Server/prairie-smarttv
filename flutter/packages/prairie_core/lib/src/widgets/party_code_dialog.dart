@@ -116,10 +116,21 @@ class _PartyCodeDialogState extends State<PartyCodeDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final character in partyCodeAlphabet.substring(row, row + 8).split(''))
-                    _KeypadButton(
-                      character: character,
-                      autofocus: character == partyCodeAlphabet[0],
-                      onPressed: () => _type(character),
+                    Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: SizedBox(
+                        width: 48,
+                        height: 44,
+                        child: InkWell(
+                          autofocus: character == partyCodeAlphabet[0],
+                          borderRadius: BorderRadius.circular(8),
+                          focusColor: PrairieColors.amber.withValues(alpha: 0.35),
+                          onTap: () => _type(character),
+                          child: Center(
+                            child: Text(character, style: const TextStyle(fontSize: 20, color: PrairieColors.ink)),
+                          ),
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -146,28 +157,4 @@ class _PartyCodeDialogState extends State<PartyCodeDialog> {
       ),
     );
   }
-}
-
-/// One character of the on-screen code keypad.
-class _KeypadButton extends StatelessWidget {
-  const _KeypadButton({required this.character, required this.autofocus, required this.onPressed});
-
-  final String character;
-  final bool autofocus;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(4),
-    child: SizedBox(
-      width: 48,
-      height: 44,
-      child: TextButton(
-        autofocus: autofocus,
-        style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: PrairieColors.ink),
-        onPressed: onPressed,
-        child: Text(character, style: const TextStyle(fontSize: 20)),
-      ),
-    ),
-  );
 }

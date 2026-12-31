@@ -540,13 +540,13 @@ class _SuggestionRow extends StatelessWidget {
           if (rules.canPromote)
             TextButton.icon(
               onPressed: () => run(() => party.promote(suggestion.id)),
-              icon: const Icon(Icons.check),
+              icon: const Icon(Icons.playlist_add_check),
               label: const Text('Pick this'),
             ),
           if (rules.canStage)
             TextButton.icon(
               onPressed: () => run(() => party.stage(contentId: suggestion.contentId)),
-              icon: const Icon(Icons.check),
+              icon: const Icon(Icons.playlist_add_check),
               label: const Text('Pick this'),
             ),
           if (rules.canRemove(suggestion))
