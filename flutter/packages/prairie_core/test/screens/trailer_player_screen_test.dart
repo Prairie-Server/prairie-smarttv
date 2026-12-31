@@ -27,6 +27,8 @@ class _FakeBackend implements VideoBackend {
   final seeks = <Duration>[];
   String? url;
   bool failToOpen = false;
+  bool hangOnOpen = false;
+  bool hangOnClose = false;
   int disposals = 0;
 
   @override
@@ -41,6 +43,7 @@ class _FakeBackend implements VideoBackend {
   @override
   Future<void> initialize({Duration? startPosition}) async {
     if (failToOpen) throw StateError('unsupported');
+    if (hangOnOpen) await Completer<void>().future;
   }
 
   @override
@@ -56,7 +59,10 @@ class _FakeBackend implements VideoBackend {
   Widget buildSurface() => const Text('surface');
 
   @override
-  Future<void> dispose() async => disposals++;
+  Future<void> dispose() async {
+    disposals++;
+    if (hangOnClose) await Completer<void>().future;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => switch (invocation.memberName) {
@@ -215,6 +221,35 @@ void main() {
     await _settle(tester);
     expect(youTube.opened, ['abc', 'abc']);
     expect(backend.disposals, 1);
+    expect(find.text('title page'), findsOneWidget);
+  });
+
+  testWidgets('a player that never opens gives way to YouTube', (tester) async {
+    backend.hangOnOpen = true;
+    await open(tester);
+    expect(youTube.opened, isEmpty);
+    await tester.pump(trailerOpenTimeout);
+    await _settle(tester);
+    expect(youTube.opened, ['abc']);
+    expect(find.text('title page'), findsOneWidget);
+  });
+
+  testWidgets('a player that never closes does not trap the viewer', (tester) async {
+    backend
+      ..failToOpen = true
+      ..hangOnClose = true;
+    await open(tester);
+    await tester.pump(trailerReleaseTimeout);
+    await _settle(tester);
+    expect(youTube.opened, ['abc']);
+    expect(find.text('title page'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    backend = _FakeBackend()..hangOnClose = true;
+    await open(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pump(trailerReleaseTimeout);
+    await _settle(tester);
     expect(find.text('title page'), findsOneWidget);
   });
 }

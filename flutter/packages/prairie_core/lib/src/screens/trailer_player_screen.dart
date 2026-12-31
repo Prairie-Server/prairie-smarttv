@@ -12,6 +12,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// How far Left/Right and the remote's seek keys move within a trailer.
 const trailerSeekStep = Duration(seconds: 10);
 
+/// How long the TV's player gets to open a trailer before YouTube does.
+const trailerOpenTimeout = Duration(seconds: 30);
+
+/// How long leaving waits for the TV's player to close. On Tizen a player
+/// that was never created also never finishes closing.
+const trailerReleaseTimeout = Duration(seconds: 5);
+
 /// Plays a trailer the server downloaded, then returns to the title page.
 /// It is a plain file outside the watch session: no resume point, history or
 /// track pickers. A trailer that can't be played here opens in YouTube, as
@@ -62,7 +69,7 @@ class _TrailerPlayerScreenState extends ConsumerState<TrailerPlayerScreen> {
     _subscriptions.clear();
     final backend = _backend;
     _backend = null;
-    await backend?.dispose();
+    await backend?.dispose().timeout(trailerReleaseTimeout);
   }
 
   Future<void> _start() async {
@@ -90,9 +97,9 @@ class _TrailerPlayerScreenState extends ConsumerState<TrailerPlayerScreen> {
       setState(() => _backend = backend);
       await WidgetsBinding.instance.endOfFrame;
       if (_leaving) return;
-      await backend.initialize();
+      await backend.initialize().timeout(trailerOpenTimeout);
       if (_leaving) return;
-      await backend.play();
+      await backend.play().timeout(trailerOpenTimeout);
       if (_leaving) return;
       setState(() => _loading = false);
       _showChrome();
