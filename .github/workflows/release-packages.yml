@@ -140,7 +140,7 @@ jobs:
     if: needs.flutter-verify.outputs.attempt == 'true'
     # Match flutter-tizen CI: Jammy has the python3.8 packages Tizen's
     # package-manager still requires; Noble does not.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,9 +152,9 @@ jobs:
           cache: true
 
       - name: Set up .NET (prairie_tizen is a C# runner)
-        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: "6.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Install Tizen host dependencies
         run: |
@@ -264,7 +264,7 @@ jobs:
     needs: flutter-verify
     if: needs.flutter-verify.outputs.attempt == 'true'
     # Official LG flutter-webos NDK is Linux x86_64 only.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
