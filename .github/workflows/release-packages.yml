@@ -234,7 +234,24 @@ jobs:
             mkdir -p "$(dirname "$PROFILES")"
             [ -f "$PROFILES" ] || printf "%s\n" "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>" "<profiles active=\"\" version=\"3.1\"/>" > "$PROFILES"
             tizen cli-config "default.profiles.path=$PROFILES"
-            tizen certificate -a CI_Sideload -p tizen -f CI_Sideload
+            # `tizen certificate` gives every certificate a fixed end date of
+            # 2027-01-01 and fails after it, so sign the same throwaway author
+            # certificate with the SDK developer CA through openssl instead.
+            CA="$HOME/tizen-studio/tools/certificate-generator/certificates/developer"
+            KEYSTORE="$HOME/tizen-studio-data/keystore/author"
+            WORK="$(mktemp -d)"
+            trap "rm -rf $WORK" EXIT
+            mkdir -p "$KEYSTORE"
+            sed -n "s/^PASSWD_OF_ISSUER_FOR_DEV=//p" "$CA/conf.ini" | tr -d "\r\n" > "$WORK/ca-pass"
+            printf "%s\n" "basicConstraints=critical,CA:FALSE" "keyUsage=critical,digitalSignature" "extendedKeyUsage=codeSigning" > "$WORK/ext"
+            openssl req -new -newkey rsa:2048 -nodes -sha256 -subj "/CN=author" \
+              -keyout "$WORK/key.pem" -out "$WORK/author.csr"
+            openssl x509 -req -sha256 -days 3650 -in "$WORK/author.csr" -extfile "$WORK/ext" \
+              -CA "$CA/tizen-developer-ca.cer" -CAkey "$CA/tizen-developer-ca-privatekey.pem" \
+              -passin "file:$WORK/ca-pass" -CAserial "$WORK/serial" -CAcreateserial -out "$WORK/author.pem"
+            openssl pkcs12 -export -legacy -name CI_Sideload -passout pass:tizen \
+              -inkey "$WORK/key.pem" -in "$WORK/author.pem" -certfile "$CA/tizen-developer-ca.cer" \
+              -out "$KEYSTORE/CI_Sideload.p12"
             tizen security-profiles add \
               -n CI_Sideload \
               -a "$HOME/tizen-studio-data/keystore/author/CI_Sideload.p12" \
