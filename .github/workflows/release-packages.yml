@@ -139,8 +139,9 @@ jobs:
     needs: flutter-verify
     if: needs.flutter-verify.outputs.attempt == 'true'
     # Match flutter-tizen CI: Jammy has the python3.8 packages Tizen's
-    # package-manager still requires; Noble does not.
-    runs-on: ubuntu-26.04
+    # package-manager still requires; newer releases do not. Renovate is told
+    # to leave this pin alone (renovate.json).
+    runs-on: ubuntu-22.04
     steps:
       - name: Check out sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

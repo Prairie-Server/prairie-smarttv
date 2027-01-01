@@ -7,6 +7,13 @@
       "description": "Pull request checks analyze the Tizen app but never build it, so a person merges Flutter updates.",
       "matchManagers": ["pub"],
       "automerge": false
+    },
+    {
+      "description": "Packaging the Tizen app needs python3.8 and libncurses5 packages that Ubuntu releases after 22.04 do not have.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["ubuntu"],
+      "matchCurrentValue": "22.04",
+      "enabled": false
     }
   ]
 }
