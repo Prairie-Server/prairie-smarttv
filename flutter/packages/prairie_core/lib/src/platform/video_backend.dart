@@ -28,8 +28,20 @@ class SubtitleCaption {
   final String text;
   final SubtitleVerticalPosition verticalPosition;
 
+  /// Punctuation glued to the next word, as in "Stop.Wait". Some subtitle
+  /// tracks lose the space when two lines are joined. A period only counts
+  /// between a lowercase letter and a new capitalised word, so "a.m.", "U.S.",
+  /// "Ph.D." and "example.com" stay as they are.
+  static final _missingSpace = RegExp(
+    r"(?<=\p{Ll})\.(?=\p{Lu}[\p{Ll}'’]|[IA](?![\p{L}.]))"
+    r'|(?<=[\p{Ll}\p{Lu}])[?!]+(?=\p{Lu})'
+    r'|(?<=[\p{Ll}\p{Lu}]),(?=[\p{Ll}\p{Lu}])',
+    unicode: true,
+  );
+
   /// Removes ASS override blocks while retaining their supported alignment.
-  /// Non-ASS brace text is left intact.
+  /// Non-ASS brace text is left intact. Missing spaces after punctuation are
+  /// added.
   static SubtitleCaption? parse(String rawText) {
     var position = SubtitleVerticalPosition.bottom;
     // ASS/SSA uses \\N and \\n for line breaks; native caption APIs can
@@ -53,7 +65,10 @@ class SubtitleCaption {
       },
     ).trim();
     if (text.isEmpty) return null;
-    return SubtitleCaption(text: text, verticalPosition: position);
+    return SubtitleCaption(
+      text: text.replaceAllMapped(_missingSpace, (match) => '${match[0]} '),
+      verticalPosition: position,
+    );
   }
 }
 

@@ -52,6 +52,36 @@ void main() {
       expect(caption?.verticalPosition, SubtitleVerticalPosition.top);
     });
 
+    test('adds a missing space after punctuation', () {
+      const cases = {
+        'Stop.Wait here.': 'Stop. Wait here.',
+        "Fine.I'm ready.": "Fine. I'm ready.",
+        'Fine.I know.': 'Fine. I know.',
+        'Ready?Yes, sir.': 'Ready? Yes, sir.',
+        'What?!No!Stop!': 'What?! No! Stop!',
+        'NO!STOP!': 'NO! STOP!',
+        'Well,you know.': 'Well, you know.',
+      };
+      for (final MapEntry(key: raw, value: expected) in cases.entries) {
+        expect(SubtitleCaption.parse(raw)?.text, expected);
+      }
+    });
+
+    test('leaves correct punctuation alone', () {
+      const lines = [
+        'Stop. Wait here.',
+        'Stop.\nWait here.',
+        'At 10:30 a.m. in the U.S.',
+        'She has a Ph.D. in it.',
+        'Visit example.com now',
+        'It costs 1,000.50',
+        'Wait...What?',
+      ];
+      for (final line in lines) {
+        expect(SubtitleCaption.parse(line)?.text, line);
+      }
+    });
+
     test('preserves ordinary brace text', () {
       expect(SubtitleCaption.parse('Use {settings}'), isNotNull);
       expect(SubtitleCaption.parse('Use {settings}')?.text, 'Use {settings}');
